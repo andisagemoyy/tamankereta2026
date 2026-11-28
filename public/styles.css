@@ -280,3 +280,22 @@ fieldset.mrow{min-width:0}
 .pairs{grid-template-columns:repeat(auto-fill,minmax(320px,1fr))}
 .skipped{border-top:1px solid var(--sleeper);padding-top:12px}
 .skipped summary{cursor:pointer;font-weight:700;color:var(--iron)}
+
+/* Header terang */
+.bar{background:#fff;color:var(--ink);border-bottom:1px solid var(--rule);box-shadow:inset 0 -3px 0 var(--caution);padding-top:14px;padding-bottom:16px}
+.brand-text b{font-size:18px}
+.brand-text small{color:var(--iron)}
+.kai-logo{height:46px;padding:0 4px 0 0;border-right:1.5px solid var(--sleeper);padding-right:14px}
+.kai-logo img{height:38px}
+.brand-mark{fill:var(--ink)}
+.conn{color:var(--iron);background:var(--ballast);border-radius:999px;padding:6px 12px 5px}
+.conn.ok{color:var(--go);background:var(--go-bg)}
+.conn.err{color:var(--stop);background:var(--stop-bg)}
+.conn.ok::before{background:var(--go)}
+.conn.err::before{background:var(--stop)}
+.bar .btn-ghost{color:var(--ink);border-color:var(--rule);background:#fff}
+.bar .btn-ghost:hover{border-color:var(--ink)}
+.bar .bell{color:var(--ink);border-color:var(--rule);background:#fff}
+.bar .bell:hover{border-color:var(--ink)}
+.bell-badge{box-shadow:0 0 0 2px #fff}
+.tabs{background:var(--paper)}
