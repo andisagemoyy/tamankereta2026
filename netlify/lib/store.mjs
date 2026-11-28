@@ -23,8 +23,8 @@ export function emptyState() {
   }));
   return {
     version: 1,
-    seq: { document: 0, rule: 0, history: history.length, snapshot: 0, additional: 0 },
-    documents: [], rules: [], history, snapshots: [], additional: [],
+    seq: { document: 0, rule: 0, history: history.length, snapshot: 0, additional: 0, notice: 0 },
+    documents: [], rules: [], history, snapshots: [], additional: [], notices: [],
   };
 }
 
@@ -49,6 +49,23 @@ export async function mutateState(fn) {
     if (written?.modified !== false) return result;
   }
   throw new Error("Data sedang diubah admin lain. Coba simpan sekali lagi.");
+}
+
+/** JSON umum dengan etag (dipakai untuk daftar langganan notifikasi). */
+export async function readJSON(key, fallback) {
+  const res = await store().getWithMetadata(key, { type: "json" });
+  return res?.data ?? fallback;
+}
+export async function mutateJSON(key, fallback, fn) {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const res = await store().getWithMetadata(key, { type: "json" });
+    const value = res?.data ?? structuredClone(fallback);
+    const result = await fn(value);
+    const options = res ? (res.etag ? { onlyIfMatch: res.etag } : {}) : { onlyIfNew: true };
+    const written = await store().setJSON(key, value, options);
+    if (written?.modified !== false) return result;
+  }
+  throw new Error("Data sedang diubah. Coba lagi.");
 }
 
 export async function saveBlob(key, data, metadata = {}) {

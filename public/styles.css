@@ -209,3 +209,37 @@ dialog::backdrop{background:rgba(27,36,34,.55)}
   .form-grid .wide{grid-column:auto}
   .seg{width:100%;overflow-x:auto}
 }
+
+/* Admin: form hanya untuk admin */
+body:not(.is-admin) .admin-only{display:none!important}
+body.is-admin .guest-only{display:none!important}
+
+/* Lonceng pemberitahuan */
+.bell{position:relative;width:40px;height:40px;border-radius:50%;border:1.5px solid rgba(247,248,244,.35);background:transparent;color:var(--paper);display:grid;place-items:center}
+.bell:hover{border-color:var(--paper)}
+.bell svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.bell-badge{position:absolute;top:-4px;right:-4px;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:var(--caution);color:var(--ink);font-size:12px;font-weight:900;display:grid;place-items:center}
+.bell-badge[hidden]{display:none}
+.news{display:flex;align-items:center;gap:12px;padding:10px var(--pad);background:var(--caution-bg);border-bottom:1px solid #e6cf8f;color:#5a4100}
+.news[hidden]{display:none}
+.news > span{flex:1}
+.news .info-close{position:static}
+.notice-dialog{max-width:560px}
+.notice-dialog .dialog{max-height:80vh;overflow:auto}
+.notice-head{display:flex;justify-content:space-between;align-items:center}
+.notice-head .info-close{position:static}
+.info-close{border:0;background:none;font-size:24px;line-height:1;color:var(--iron);cursor:pointer}
+.push-box .push-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:var(--ballast);border-radius:var(--r-s);padding:12px 14px}
+.notice{border-top:1px solid var(--sleeper);padding:14px 0}
+.notice.unread{border-left:4px solid var(--caution);padding-left:12px}
+.notice-top{display:flex;justify-content:space-between;gap:10px}
+.notice ul{margin:8px 0;padding-left:18px}
+.notice li{margin:3px 0}
+.notice-actions{display:flex;gap:8px;flex-wrap:wrap}
+.btn.wa{background:#1f8a4c;text-decoration:none;display:inline-flex;align-items:center}
+.btn.wa:hover{background:#18723e}
+.share-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:10px 0}
+@media (max-width:760px){
+  .bar-actions{gap:8px}
+  #adminButton{padding:7px 11px;font-size:13px}
+}

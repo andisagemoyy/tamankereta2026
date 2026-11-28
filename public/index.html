@@ -11,6 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800;900&display=swap" rel="stylesheet" />
+  <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
@@ -21,9 +22,12 @@
     </a>
     <div class="bar-actions">
       <span id="apiStatus" class="conn" role="status">Menghubungkan…</span>
+      <button class="bell" id="bellButton" type="button" aria-label="Pemberitahuan" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><span class="bell-badge" id="bellBadge" hidden></span></button>
       <button class="btn-ghost" id="adminButton" type="button">Masuk admin</button>
     </div>
   </header>
+
+  <div class="news" id="newsBanner" hidden role="status"></div>
 
   <nav class="tabs" aria-label="Menu utama">
     <button data-view="dashboard" class="active" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Hari ini</button>
@@ -90,14 +94,19 @@
         <div><h1 id="docHeading">OMR, JOP, WAM, dan PO</h1><p>Dokumen biasanya menyebut banyak KA. Sistem hanya menerapkan instruksi DAOP 1 untuk 52 KA stabling DAO; KA lain otomatis diabaikan.</p></div>
       </div>
       <div class="split">
-        <form id="docForm" class="sheet">
+        <div class="sheet guest-only">
+          <h2>Khusus admin</h2>
+          <p class="hint">Hanya admin yang dapat memasukkan dan menerapkan JOP, OMR, WAM, atau PO. Semua orang dapat melihat hasilnya di halaman Hari ini dan 31 hari.</p>
+          <button type="button" class="btn" data-login>Masuk admin</button>
+        </div>
+        <form id="docForm" class="sheet admin-only">
           <h2>Masukkan dokumen</h2>
           <label class="field">File PDF atau TXT <small>maksimal 5 MB, PDF harus berisi teks (bukan hasil scan)</small><input type="file" id="docFile" accept=".pdf,.txt,text/plain,application/pdf" /></label>
           <label class="field">Atau tempel isi dokumen<textarea id="docText" rows="9" placeholder="jop/178 19/11-'26 1445 …"></textarea></label>
           <button type="submit" class="btn">Baca dokumen</button>
           <p class="hint">Hasil baca tampil dulu untuk diperiksa. Perubahan baru berlaku setelah admin menekan Terapkan.</p>
         </form>
-        <div class="sheet" id="reviewPanel">
+        <div class="sheet admin-only" id="reviewPanel">
           <h2>Hasil baca</h2>
           <div id="reviewEmpty" class="empty">Belum ada dokumen yang dibaca.</div>
           <div id="reviewContent"></div>
@@ -111,7 +120,8 @@
       <div class="viewhead">
         <div><h1 id="realHeading">Catat realisasi</h1><p>Isi stamformasi yang benar-benar dijalankan. Catatan ini tidak mengubah stamformasi master.</p></div>
       </div>
-      <form id="snapshotForm" class="sheet form-grid">
+      <div class="sheet guest-only"><p class="hint">Hanya admin yang dapat mencatat realisasi.</p><button type="button" class="btn" data-login>Masuk admin</button></div>
+      <form id="snapshotForm" class="sheet form-grid admin-only">
         <label class="field">Tanggal<input id="snapDate" type="date" required /></label>
         <label class="field">Nomor KA<input id="snapKa" placeholder="R138" required /></label>
         <label class="field">Status<select id="snapStatus"><option>JALAN</option><option>BATAL</option></select></label>
@@ -127,10 +137,20 @@
   <dialog id="adminDialog">
     <form method="dialog" class="dialog" id="adminForm">
       <h2>Masuk admin</h2>
-      <p>Kunci admin diperlukan untuk membaca dokumen, menerapkan perubahan, dan mencatat realisasi. Kunci hanya disimpan di tab ini.</p>
-      <label class="field">Kunci admin<input id="adminKey" type="password" autocomplete="current-password" /></label>
-      <div class="dialog-actions"><button value="cancel" class="btn-ghost dark" type="submit">Batal</button><button id="saveAdmin" value="default" class="btn" type="submit">Simpan</button></div>
+      <p>Admin dapat memasukkan dan menerapkan JOP, OMR, WAM, PO, serta mencatat realisasi.</p>
+      <label class="field">Username<input id="adminUser" autocomplete="username" autocapitalize="none" spellcheck="false" required /></label>
+      <label class="field">Password<input id="adminPass" type="password" autocomplete="current-password" required /></label>
+      <div id="loginMsg"></div>
+      <div class="dialog-actions"><button value="cancel" class="btn-ghost dark" type="button" id="loginCancel">Batal</button><button id="loginSubmit" class="btn" type="submit">Masuk</button></div>
     </form>
+  </dialog>
+
+  <dialog id="noticeDialog" class="notice-dialog" aria-labelledby="noticeHeading">
+    <div class="dialog">
+      <div class="notice-head"><h2 id="noticeHeading">Pemberitahuan</h2><button type="button" class="info-close" id="noticeClose" aria-label="Tutup">×</button></div>
+      <div id="pushBox" class="push-box"></div>
+      <div id="noticeList"></div>
+    </div>
   </dialog>
 
   <footer class="foot">Taman Kereta Jakarta Kota, Depo DAO, DAOP 1 Jakarta. Data GAPEKA 2026.</footer>

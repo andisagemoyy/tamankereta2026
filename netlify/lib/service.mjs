@@ -115,6 +115,52 @@ export function addParsedDocument(state, { text, filename = null, blobKey = null
   };
 }
 
+const BULAN = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+export function tanggalPendek(iso) {
+  const [y, m, d] = String(iso || "").slice(0, 10).split("-").map(Number);
+  return y ? `${d} ${BULAN[m - 1]} ${y}` : "";
+}
+function periodeRule(r) {
+  const s = dateOnly(r.effective_start);
+  const e = dateOnly(r.effective_end);
+  if (String(r.validity_mode).toUpperCase() === "OPEN_ENDED") return `mulai ${tanggalPendek(s)}`;
+  if (Array.isArray(r.explicit_dates_json) && r.explicit_dates_json.length > 1) return `tanggal ${r.explicit_dates_json.map(tanggalPendek).join(", ")}`;
+  return e && e !== s ? `${tanggalPendek(s)} s.d. ${tanggalPendek(e)}` : tanggalPendek(s);
+}
+function isiPerubahan(r, train) {
+  const ops = (r.operations_json || []).filter((o) => o.action !== "CANCEL").map((o) => `${o.action === "ADD" ? "tambah" : "lepas"} ${o.raw}`);
+  if (r.status_action === "BATAL") return "dibatalkan";
+  const parts = [];
+  if (r.scope === "ADDITIONAL_DAO_RULE") parts.push("KA tambahan stabling DAO");
+  else if (r.status_action === "JALAN" || (train && train.service_type === "FAKULTATIF")) parts.push("dijalankan");
+  if (r.sf_after) parts.push(`SF menjadi ${r.sf_after}`);
+  else if (ops.length) parts.push(ops.join(", "));
+  return parts.join(", ") || "ada perubahan";
+}
+
+/** Ringkasan untuk notifikasi: satu pemberitahuan per dokumen yang diterapkan. */
+export function buildNotice(state, document, rules) {
+  const items = rules.map((r) => {
+    const train = findMasterTrain(r.ka_no);
+    return {
+      ka: train?.ka_no || r.ka_no, name: train?.name || r.train_name || "",
+      direction: train?.direction || (r.scope === "ADDITIONAL_DAO_RULE" ? "TAMBAHAN" : null),
+      date: dateOnly(r.effective_start), period: periodeRule(r), text: isiPerubahan(r, train),
+    };
+  });
+  const dates = items.map((i) => i.date).filter(Boolean).sort();
+  return {
+    id: nextId(state, "notice"), document_id: document.id,
+    doc: `${document.doc_type}/${document.doc_number || "?"}`,
+    title: `${document.doc_type}/${document.doc_number || "?"}: ${items.length} perubahan KA stabling DAO`,
+    items, firstDate: dates[0] || null, created_at: nowIso(),
+  };
+}
+
+export function listNotices(state, limit = 30) {
+  return [...(state.notices || [])].sort((a, b) => b.id - a.id).slice(0, limit);
+}
+
 /** Terapkan dokumen. Aman diklik berulang: rule yang sudah approved tidak diproses ulang. */
 export function approveDocument(state, documentId, promoteAdditionalRuleIds = []) {
   const document = state.documents.find((d) => d.id === documentId);
@@ -162,8 +208,15 @@ export function approveDocument(state, documentId, promoteAdditionalRuleIds = []
   }
   document.status = "APPROVED";
   document.approved_at = nowIso();
+  let notice = null;
+  if (approved.length) {
+    state.notices ||= [];
+    notice = buildNotice(state, document, approved);
+    state.notices.push(notice);
+    if (state.notices.length > 200) state.notices.splice(0, state.notices.length - 200);
+  }
   return {
-    ok: true, approvedRules: approved, persistentUpdates,
+    ok: true, approvedRules: approved, persistentUpdates, notice,
     ignoredRules: docRules.filter((r) => ["IGNORED_NON_DAO", "EXTERNAL_DEPENDENCY", "REVIEW_ADDITIONAL_DAO"].includes(r.scope)).map(({ id, ka_no, scope, ignored_reason }) => ({ id, ka_no, scope, ignored_reason })),
   };
 }

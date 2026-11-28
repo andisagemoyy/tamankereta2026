@@ -1,13 +1,20 @@
 const $ = (q) => document.querySelector(q);
 const $$ = (q) => [...document.querySelectorAll(q)];
-const state = { adminKey: sessionStorage.getItem("tkjk_admin_key") || "", lastReview: null, dayFilter: "ALL", dayData: null };
+function loadSession() {
+  try {
+    const s = JSON.parse(localStorage.getItem("tk26_session") || "null");
+    return s && new Date(s.expiresAt) > new Date() ? s : null;
+  } catch { return null; }
+}
+const state = { session: loadSession(), lastReview: null, dayFilter: "ALL", dayData: null, notices: [] };
 
 const api = async (path, options = {}) => {
   const headers = new Headers(options.headers || {});
-  if (state.adminKey) headers.set("x-admin-key", state.adminKey);
+  if (state.session?.token) headers.set("authorization", `Bearer ${state.session.token}`);
   const res = await fetch(path, { ...options, headers, cache: "no-store" });
   let body;
   try { body = await res.json(); } catch { body = { error: `HTTP ${res.status}` }; }
+  if (res.status === 401 && state.session && !path.includes("/api/login")) { setSession(null); openLogin(); }
   if (!res.ok) throw new Error(body.detail || body.error || `HTTP ${res.status}`);
   return body;
 };
@@ -275,7 +282,7 @@ function renderReview(payload) {
 
 $("#docForm").addEventListener("submit", async (ev) => {
   ev.preventDefault();
-  if (!state.adminKey) return openAdmin();
+  if (!state.session) return openLogin();
   const form = new FormData();
   const file = $("#docFile").files[0];
   if (file) form.append("file", file);
@@ -297,8 +304,10 @@ async function approveLastDocument() {
     const promoteAdditionalRuleIds = $$(".promote-additional:checked").map((x) => Number(x.value));
     const d = await api("/api/documents/approve", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ documentId: state.lastReview.document.id, promoteAdditionalRuleIds }) });
     const n = (d.approvedRules || []).length;
-    $("#reviewContent").insertAdjacentHTML("afterbegin", msg("ok", n ? `${n} instruksi diterapkan.${(d.persistentUpdates || []).length ? ` ${(d.persistentUpdates || []).length} menjadi stamformasi berlaku seterusnya.` : ""}` : "Tidak ada instruksi baru untuk diterapkan."));
-    await Promise.all([loadDocuments(), loadDay()]);
+    const pushText = d.push?.configured === false ? "" : d.push?.sent != null ? ` Notifikasi terkirim ke ${d.push.sent} HP.` : "";
+    $("#reviewContent").insertAdjacentHTML("afterbegin", msg("ok", n ? `${n} instruksi diterapkan.${(d.persistentUpdates || []).length ? ` ${(d.persistentUpdates || []).length} menjadi stamformasi berlaku seterusnya.` : ""}${pushText}` : "Tidak ada instruksi baru untuk diterapkan."));
+    if (d.notice) $("#reviewContent").insertAdjacentHTML("afterbegin", `<div class="share-row"><span>Sebarkan ke grup:</span>${waButton(d.notice)}</div>`);
+    await Promise.all([loadDocuments(), loadDay(), loadNotices()]);
     btn.textContent = "Diterapkan";
   } catch (e) {
     $("#reviewContent").insertAdjacentHTML("afterbegin", msg("err", e.message));
@@ -309,7 +318,7 @@ async function approveLastDocument() {
 /* ---------- Realisasi ---------- */
 $("#snapshotForm").addEventListener("submit", async (ev) => {
   ev.preventDefault();
-  if (!state.adminKey) return openAdmin();
+  if (!state.session) return openLogin();
   try {
     await api("/api/snapshot", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({
       date: $("#snapDate").value, kaNo: $("#snapKa").value, status: $("#snapStatus").value,
@@ -322,16 +331,140 @@ $("#snapshotForm").addEventListener("submit", async (ev) => {
 
 /* ---------- Admin ---------- */
 const dlg = $("#adminDialog");
-function syncAdminButton() { $("#adminButton").textContent = state.adminKey ? "Admin aktif" : "Masuk admin"; }
-function openAdmin() { $("#adminKey").value = state.adminKey; dlg.showModal(); }
-$("#adminButton").addEventListener("click", openAdmin);
-$("#saveAdmin").addEventListener("click", (ev) => {
-  ev.preventDefault();
-  state.adminKey = $("#adminKey").value.trim();
-  if (state.adminKey) sessionStorage.setItem("tkjk_admin_key", state.adminKey); else sessionStorage.removeItem("tkjk_admin_key");
-  syncAdminButton();
-  dlg.close();
+function setSession(session) {
+  state.session = session;
+  if (session) localStorage.setItem("tk26_session", JSON.stringify(session)); else localStorage.removeItem("tk26_session");
+  document.body.classList.toggle("is-admin", Boolean(session));
+  $("#adminButton").textContent = session ? "Keluar admin" : "Masuk admin";
+}
+function openLogin() {
+  $("#loginMsg").innerHTML = "";
+  $("#adminPass").value = "";
+  if (!dlg.open) dlg.showModal();
+  $("#adminUser").focus();
+}
+$("#adminButton").addEventListener("click", () => {
+  if (state.session) { setSession(null); return; }
+  openLogin();
 });
+$$("[data-login]").forEach((b) => b.addEventListener("click", openLogin));
+$("#loginCancel").addEventListener("click", () => dlg.close());
+$("#adminForm").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const btn = $("#loginSubmit");
+  btn.disabled = true; btn.textContent = "Memeriksa…";
+  try {
+    const d = await api("/api/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ username: $("#adminUser").value, password: $("#adminPass").value }) });
+    setSession({ token: d.token, expiresAt: d.expiresAt, username: d.username });
+    dlg.close();
+  } catch (e) {
+    $("#loginMsg").innerHTML = msg("err", e.message);
+  } finally { btn.disabled = false; btn.textContent = "Masuk"; }
+});
+
+/* ---------- Pemberitahuan ---------- */
+const seenKey = "tk26_seen_notice";
+const lastSeen = () => Number(localStorage.getItem(seenKey) || 0);
+function noticeText(n, { link = true } = {}) {
+  const lines = n.items.map((i) => `• KA ${i.ka}${i.name ? ` ${i.name}` : ""}, ${i.period}: ${i.text}`);
+  const url = `${location.origin}/${n.firstDate ? `?date=${n.firstDate}` : ""}`;
+  return `*Taman Kereta Jakarta Kota*\n${n.doc} diterapkan untuk KA stabling DAO:\n${lines.join("\n")}${link ? `\n\nLihat: ${url}` : ""}`;
+}
+function waButton(n) {
+  return `<a class="btn wa" href="https://wa.me/?text=${encodeURIComponent(noticeText(n))}" target="_blank" rel="noopener">Bagikan ke WhatsApp</a>`;
+}
+const timeAgo = (iso) => {
+  const m = Math.round((Date.now() - new Date(iso)) / 60000);
+  if (m < 1) return "baru saja";
+  if (m < 60) return `${m} menit lalu`;
+  if (m < 1440) return `${Math.round(m / 60)} jam lalu`;
+  return new Date(iso).toLocaleDateString("id-ID", { timeZone: "Asia/Jakarta", day: "numeric", month: "short", year: "numeric" });
+};
+function renderNotices() {
+  const list = state.notices;
+  const unread = list.filter((n) => n.id > lastSeen()).length;
+  const badge = $("#bellBadge");
+  badge.hidden = !unread;
+  badge.textContent = unread > 9 ? "9+" : String(unread);
+  $("#bellButton").setAttribute("aria-label", unread ? `Pemberitahuan, ${unread} baru` : "Pemberitahuan");
+  const banner = $("#newsBanner");
+  const newest = list[0];
+  if (newest && newest.id > lastSeen()) {
+    banner.innerHTML = `<span><b>Perubahan baru.</b> ${esc(newest.title)}</span><button type="button" class="btn-ghost dark" id="newsOpen">Lihat</button><button type="button" class="info-close" id="newsClose" aria-label="Tutup">×</button>`;
+    banner.hidden = false;
+    $("#newsOpen").addEventListener("click", openNotices);
+    $("#newsClose").addEventListener("click", markSeen);
+  } else banner.hidden = true;
+  $("#noticeList").innerHTML = list.length ? list.map((n) => `<article class="notice${n.id > lastSeen() ? " unread" : ""}">
+      <div class="notice-top"><b>${esc(n.doc)}</b><span class="muted">${timeAgo(n.created_at)}</span></div>
+      <ul>${n.items.map((i) => `<li><b>KA ${esc(i.ka)}</b> ${esc(i.name)}, ${esc(i.period)}: ${esc(i.text)}</li>`).join("")}</ul>
+      <div class="notice-actions">${n.firstDate ? `<button type="button" class="btn-ghost dark" data-goto="${esc(n.firstDate)}">Buka tanggal</button>` : ""}${waButton(n)}</div>
+    </article>`).join("") : '<div class="empty">Belum ada pemberitahuan. Pemberitahuan muncul setiap kali admin menerapkan JOP, OMR, WAM, atau PO.</div>';
+  $$("#noticeList [data-goto]").forEach((b) => b.addEventListener("click", () => { $("#dayDate").value = b.dataset.goto; $("#noticeDialog").close(); setView("dashboard"); loadDay(); }));
+}
+function markSeen() {
+  if (state.notices[0]) localStorage.setItem(seenKey, String(state.notices[0].id));
+  renderNotices();
+}
+async function loadNotices() {
+  try {
+    const before = state.notices[0]?.id || 0;
+    state.notices = (await api("/api/updates")).notices || [];
+    renderNotices();
+    if (before && state.notices[0]?.id > before && document.visibilityState === "visible") loadDay();
+  } catch { /* pemberitahuan opsional */ }
+}
+function openNotices() {
+  $("#noticeDialog").showModal();
+  renderPushBox();
+  markSeen();
+}
+$("#bellButton").addEventListener("click", openNotices);
+$("#noticeClose").addEventListener("click", () => $("#noticeDialog").close());
+setInterval(() => { if (document.visibilityState === "visible") loadNotices(); }, 120000);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") loadNotices(); });
+
+/* ---------- Notifikasi HP (Web Push) ---------- */
+const pushSupported = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+const standalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+let swReg = null;
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").then((r) => { swReg = r; }).catch(() => {});
+const b64ToBytes = (b64) => { const p = "=".repeat((4 - (b64.length % 4)) % 4); const raw = atob((b64 + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from(raw, (c) => c.charCodeAt(0)); };
+
+async function renderPushBox() {
+  const box = $("#pushBox");
+  if (isIOS && !standalone) {
+    box.innerHTML = '<p class="hint">Di iPhone, notifikasi baru bisa aktif setelah web ini dipasang: ketuk tombol Bagikan di Safari, pilih <b>Tambahkan ke Layar Utama</b>, lalu buka dari ikon itu.</p>';
+    return;
+  }
+  if (!pushSupported) { box.innerHTML = '<p class="hint">Browser ini belum mendukung notifikasi HP. Pemberitahuan tetap muncul di lonceng saat web dibuka.</p>'; return; }
+  const reg = swReg || await navigator.serviceWorker.ready;
+  const sub = await reg.pushManager.getSubscription();
+  if (Notification.permission === "denied") { box.innerHTML = '<p class="hint">Notifikasi diblokir di browser ini. Izinkan lewat pengaturan situs browser untuk menyalakannya.</p>'; return; }
+  box.innerHTML = sub
+    ? '<div class="push-row"><span><b>Notifikasi HP aktif.</b> Kamu akan diberi tahu setiap ada perubahan stamformasi.</span><button type="button" class="btn-ghost dark" id="pushOff">Matikan</button></div>'
+    : '<div class="push-row"><span>Dapatkan notifikasi di HP ini setiap admin menerapkan JOP, OMR, WAM, atau PO.</span><button type="button" class="btn" id="pushOn">Nyalakan notifikasi</button></div>';
+  $("#pushOn")?.addEventListener("click", subscribePush);
+  $("#pushOff")?.addEventListener("click", async () => {
+    await api("/api/push/unsubscribe", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ endpoint: sub.endpoint }) }).catch(() => {});
+    await sub.unsubscribe();
+    renderPushBox();
+  });
+}
+async function subscribePush() {
+  const box = $("#pushBox");
+  try {
+    if (await Notification.requestPermission() !== "granted") return renderPushBox();
+    const { publicKey } = await api("/api/push/key");
+    const reg = swReg || await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(publicKey) });
+    await api("/api/push/subscribe", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ subscription: sub.toJSON() }) });
+    renderPushBox();
+  } catch (e) {
+    box.insertAdjacentHTML("beforeend", msg("err", `Notifikasi belum bisa dinyalakan: ${e.message}`));
+  }
+}
 
 /* ---------- Tanggal ---------- */
 function shiftDay(delta) {
@@ -347,6 +480,8 @@ $("#dayDate").addEventListener("change", loadDay);
 $("#calendarStart").addEventListener("change", loadCalendar);
 
 const now = today();
-$("#dayDate").value = now; $("#calendarStart").value = now; $("#snapDate").value = now;
-syncAdminButton();
-health(); loadDay();
+const linkedDate = new URLSearchParams(location.search).get("date");
+$("#dayDate").value = /^\d{4}-\d{2}-\d{2}$/.test(linkedDate || "") ? linkedDate : now;
+$("#calendarStart").value = now; $("#snapDate").value = now;
+setSession(state.session);
+health(); loadDay(); loadNotices();

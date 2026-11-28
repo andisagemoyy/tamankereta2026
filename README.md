@@ -24,9 +24,22 @@ Tidak ada database terpisah, password database, atau connection string. Data tid
 | `netlify/lib/store.mjs` | Penyimpanan Netlify Blobs |
 | `data/` | PDF sumber master GAPEKA 2026 |
 
-## Pengaturan Netlify
+## Pengaturan Netlify (Environment variables)
 
-Satu-satunya environment variable: **`ADMIN_KEY`** (kunci admin untuk membaca/menerapkan dokumen dan mencatat realisasi).
+| Nama | Fungsi |
+|---|---|
+| `ADMIN_USERNAME`, `ADMIN_PASSWORD` | Login admin (upload/terapkan dokumen, realisasi). Jika `ADMIN_PASSWORD` kosong, `ADMIN_KEY` dipakai sebagai password. |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Notifikasi HP (Web Push). |
+| `SESSION_SECRET` | Opsional, rahasia tanda tangan sesi login. |
+
+Setelah mengubah environment variable, lakukan deploy ulang.
+
+## Pemberitahuan & notifikasi
+
+- Setiap kali admin menerapkan dokumen yang mengubah KA stabling DAO, sistem membuat **pemberitahuan** (lonceng + banner "Perubahan baru" untuk semua pengunjung, `/api/updates`).
+- Pengunjung yang menekan **Nyalakan notifikasi** menerima **notifikasi di HP** (Web Push), walau web tidak dibuka. Di iPhone, web harus dipasang dulu lewat Safari → Bagikan → Tambahkan ke Layar Utama.
+- Setiap pemberitahuan punya tombol **Bagikan ke WhatsApp** berisi ringkasan + link ke tanggalnya.
+- Hanya admin (login username + password) yang bisa memasukkan dan menerapkan dokumen serta mencatat realisasi; form tersebut tidak tampil untuk pengunjung.
 
 ## Master GAPEKA 2026
 
