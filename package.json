@@ -1,0 +1,25 @@
+{
+  "name": "tamankereta2026",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Taman Kereta Jakarta Kota GAPEKA 2026 - DAO filter, persistent stamformasi, WAM/JOP KA tambahan, Netlify + Supabase",
+  "scripts": {
+    "dev": "netlify dev",
+    "test": "node --test",
+    "check": "node --check netlify/lib/parser.mjs && node --check netlify/lib/calendar-engine.mjs && node --check netlify/lib/db.mjs && node --check netlify/lib/storage.mjs && node --check public/app.js",
+    "build": "npm run check && npm test"
+  },
+  "dependencies": {
+    "@netlify/functions": "^6.0.0",
+    "@supabase/supabase-js": "^2.58.0",
+    "pdf-parse": "^1.1.4",
+    "pg": "^8.16.3"
+  },
+  "devDependencies": {
+    "netlify-cli": "^27.5.2"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  }
+}

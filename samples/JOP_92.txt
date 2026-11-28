@@ -1,0 +1,39 @@
+d       bandung0010        jop/92          08/09-'26                 2240
+
+=cta=
+
+e/vp s/manager op sar fas angk. pnp. pamtib daop 1jak 2bd
+qc op opsar sar asman opsar sar fas angk. pnp. kapusdal opka 1jak 2bd
+ks/b kdk kdt puk kupt crew jakk gmr jng cpn ckp pwk bd
+
+1. menunjuk :
+    a. nota dinas csp no.20/KT.202/IX/KA/2026 tanggal 08 september 2026 perihal
+       permohonan penggandengan kereta wisata rombongan Plataran;
+    b. warta dinas direksi pt kai (persero) no.omr/34d tanggal 03 agustus 2026 perihal
+       pengaturan penggandengan kawis pola fit bulan september 2026
+    c. ppk no 09 bulan september 2026
+    d. duksar p dan t wil. jawa juni 2026;
+    e. gapeka 2025;
+
+2. terkait point 1 (satu) diatas, penggandengan kawis rombongan Plataran,
+   dan penetapan sf kami atur sebagai berikut :
+
+   a. manager operasi daop 1 jak
+      *tanggal 11 september 2026*
+      lepas 1k1ss dan 1k1.priority
+      selanjutnya tambahkan (dinas) 2k1.panoramic tm.f
+      pada *ka 138b (parahyangan) relasi gmr-bd*
+      sf semula 1k1.priority-8k1ss-1m1-1p
+      *menjadi 2k1.Panoramic-7k1ss-1m1-1p*
+
+   b. manager operasi daop 2 bd
+      tanggal 11 september 2026
+      atur sf ka 137b (parahyangan) relasi bd-gmr
+      sesuai kedatangan ka 138b (Parahyangan) relasi gmr-bd
+      sf semula 1k1.priority-8k1ss-1m1-1p
+      menjadi 2k1.Panoramic (ld)-7k1ss-1m1-1p
+
+3. e/vp s/manager operasi kapusdal opka daop 1jak 2bd atur dan
+   kendalikan kelancaran perka dalam lintasnya
+
+4. demikian untuk dilaksanakan.

@@ -1,0 +1,10 @@
+jakarta001        wam/77          10/09-'26                 1200
+
+2. pengaturan perjalanan kereta tambahan sebagai berikut:
+   a. manager operasi daop 1 jak
+      tanggal 12 september 2026 s.d. 20 september 2026
+      jalankan ka 7010a (argo tambahan) relasi gmr-slo
+      stabling DAO
+      stamformasi 8K1SS-1M1-1P
+
+3. demikian untuk dilaksanakan.

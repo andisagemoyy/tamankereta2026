@@ -1,0 +1,11 @@
+bandung0010 jop/59 06/09-'26 1555
+2. terkait pengaturan stamformasi:
+ a. manager operasi daop 1 jak
+ tanggal 06 september 2026
+ atur sf ka 204 (tegal bahari) relasi pse-tg
+ sf semula 1t-8k1.ssng-1m-1p menjadi 1t-9k1.ssng-1m-1p
+ tambahkan 1k1.ssng pada plb 2b (anggrek) relasi gmr-sbi
+ tambahkan 2k3.ssng pada ka 204 (tegal bahari) relasi pse-tg
+ tambahkan 2k3.ssng pada plb 164a (gumarang) relasi pse-sbi
+ tambahkan 2k3.ssng pada ka 203 (tegal bahari) relasi tg-pse
+3. demikian.
