@@ -126,3 +126,44 @@ test("store: mutateState menyimpan ke Blobs dan mengulang bila etag bentrok", as
     assert.deepEqual(s.documents.map((d) => d.id), [1, 2]);
   } finally { setStoreBackend(null); }
 });
+
+test("JOP: tanggal di bagian 'menunjuk' tidak dipakai; admin bisa koreksi; batalkan penerapan memulihkan semuanya", async () => {
+  const { updateRuleDates, revokeDocument, listNotices } = await import("../netlify/lib/service.mjs");
+  const s = emptyState();
+  const text = `jakarta001 jop/163 18/11-'26 1100
+1. menunjuk :
+   a. nota dinas no. 12 tanggal 30 oktober 2026 perihal permohonan
+2. terkait hal tersebut kami atur sebagai berikut :
+   daop 1 jak
+   mulai tanggal 3 desember 2026
+   atur sf ka r54 (brawijaya) relasi gmr-ml
+   sf semula 8k1ni-1m1-1p
+   menjadi 9k1ni-1m1-1p
+3. demikian.`;
+  const r = addParsedDocument(s, { text });
+  const rule = r.rules[0];
+  assert.equal(rule.effective_start, "2026-12-03", "bukan 30 Okt dari rujukan");
+  assert.equal(updateRuleDates(s, rule.id, { mode: "OPEN_ENDED", start: "2026-12-04" }).rule.effective_start, "2026-12-04");
+  assert.equal(updateRuleDates(s, rule.id, { mode: "DATE_RANGE", start: "2026-12-04", end: "2026-12-01" }).status, 400);
+
+  approveDocument(s, r.document.id);
+  assert.equal(updateRuleDates(s, rule.id, { mode: "SINGLE_DATE", start: "2026-12-05" }).status, 409, "tidak bisa diubah setelah diterapkan");
+  assert.equal(buildDay(s, "2026-12-10").find((t) => t.kaNo === "R54").plannedFormation, "9k1ni-1m1-1p");
+  assert.equal(listNotices(s).length, 1);
+
+  const v = revokeDocument(s, r.document.id);
+  assert.equal(v.revokedRules, 1);
+  const d = buildDay(s, "2026-12-10").find((t) => t.kaNo === "R54");
+  assert.equal(d.plannedFormation, "8K1NI-1M1-1P");
+  assert.equal(d.modified, false);
+  const train = MASTER_TRAINS.find((t) => t.ka_no === "R54");
+  assert.equal(s.history.filter((h) => h.train_id === train.id).length, 1);
+  assert.equal(s.history.find((h) => h.train_id === train.id).effective_end, null, "baseline dibuka lagi");
+  assert.equal(listNotices(s).length, 0);
+  assert.equal(listDocuments(s)[0].status, "REVIEW");
+
+  updateRuleDates(s, rule.id, { mode: "SINGLE_DATE", start: "2026-12-05" });
+  approveDocument(s, r.document.id);
+  assert.equal(buildDay(s, "2026-12-05").find((t) => t.kaNo === "R54").plannedFormation, "9k1ni-1m1-1p");
+  assert.equal(buildDay(s, "2026-12-06").find((t) => t.kaNo === "R54").plannedFormation, "8K1NI-1M1-1P");
+});

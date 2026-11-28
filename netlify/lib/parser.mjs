@@ -49,6 +49,15 @@ export function cleanFormation(value) {
     .replace(/\s+/g, " ");
 }
 
+/** Isi instruksi saja: buang kepala surat dan bagian "1. menunjuk" (rujukan) yang tanggalnya bukan tanggal berlaku. */
+export function instructionBody(text) {
+  const src = String(text || "");
+  const ref = src.match(/(^|\n)\s*1\.\s*(?:menunjuk|merujuk|dasar|referensi)\b[\s\S]*?(?=\n\s*2\.\s)/i);
+  if (ref) return src.slice(ref.index + ref[0].length);
+  const two = src.search(/\n\s*2\.\s/);
+  return two >= 0 ? src.slice(two) : src;
+}
+
 export function parseReferences(text) {
   const m = String(text || "").match(/1\.\s*menunjuk\s*:\s*([\s\S]*?)(?=\n\s*2\.)/i);
   if (!m) return [];
@@ -158,7 +167,7 @@ export function parseOperations(block) {
 }
 
 export function splitDaopManagerBlocks(text) {
-  const regex = /^\s*(?:\d+\.\s*)?([a-z])\.\s*mana[gj]er\s+operasi\s+daop\s+(\d+)\s*[^\n]*/gim;
+  const regex = /^\s*(?:\d+\.\s*)?([a-z])\.\s*(?:kepada\s+|kpd\.?\s+|yth\.?\s+)?(?:mana[gj]er|man\.?|mgr\.?)\s+(?:operasi|op\.?|ops\.?)\s+daop\s*(\d+)\s*[^\n]*/gim;
   const matches = [...String(text || "").matchAll(regex)];
   return matches.map((m, index) => {
     const start = m.index + m[0].length;
@@ -261,10 +270,11 @@ export function parseDocumentText(input) {
   const docNumber = headerMatch?.[2] || null;
   const issuedAt = parseHeaderDate(text);
   const references = parseReferences(text);
-  let blocks = splitDaopManagerBlocks(text);
+  const body = instructionBody(text);
+  let blocks = splitDaopManagerBlocks(body);
 
   if (!blocks.length && /daop\s*1\s*(?:jak|jakarta)?/i.test(text)) {
-    blocks = [{ clauseLetter: "?", daop: "1", block: text }];
+    blocks = [{ clauseLetter: "?", daop: "1", block: body }];
   }
 
   const rules = [];

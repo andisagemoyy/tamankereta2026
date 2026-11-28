@@ -243,3 +243,13 @@ body.is-admin .guest-only{display:none!important}
   .bar-actions{gap:8px}
   #adminButton{padding:7px 11px;font-size:13px}
 }
+
+/* Review dokumen: terbit vs berlaku, koreksi tanggal */
+.doc-meta{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline}
+.doc-meta b{font-size:18px}
+.berlaku{margin-top:4px}
+.berlaku.warn b{color:var(--stop)}
+.date-edit{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-top:10px;padding:12px;background:var(--ballast);border-radius:var(--r-s)}
+.date-edit .field{flex:1 1 150px}
+.date-edit .field[hidden]{display:none}
+.link-btn{border:0;background:none;padding:4px 0 0;color:var(--car-k1);font-weight:800;text-decoration:underline;cursor:pointer;font-size:14px}

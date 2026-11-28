@@ -246,38 +246,84 @@ async function loadDocuments() {
   target.innerHTML = '<div class="loading">Memuat riwayat…</div>';
   try {
     const d = await api("/api/documents");
-    target.innerHTML = d.documents.length ? `<div class="table-wrap"><table><thead><tr><th>Dokumen</th><th>Terbit</th><th>Status</th><th>Diterapkan</th><th>Diabaikan</th></tr></thead><tbody>${d.documents.map((x) => `<tr>
-      <td><b>${esc(x.doc_type)}/${esc(x.doc_number || "?")}</b><div class="muted">${esc(x.filename || "Teks ditempel")}</div></td>
+    target.innerHTML = d.documents.length ? `<div class="table-wrap"><table><thead><tr><th>Dokumen</th><th>Tanggal terbit</th><th>Status</th><th>Diterapkan</th><th>Diabaikan</th></tr></thead><tbody>${d.documents.map((x) => `<tr>
+      <td><b>${esc(x.doc_type)}/${esc(x.doc_number || "?")}</b><div class="muted">${esc(x.filename || "Teks ditempel")}</div>${state.session ? `<button type="button" class="link-btn" data-open-doc="${x.id}">Buka / koreksi</button>` : ""}</td>
       <td>${x.issued_at ? new Date(x.issued_at).toLocaleString("id-ID", { timeZone: "Asia/Jakarta", dateStyle: "medium", timeStyle: "short" }) : "—"}</td>
       <td>${esc(statusDoc[x.status] || x.status)}</td>
       <td>${x.dao_rule_count + x.additional_rule_count} KA${x.additional_review_count ? `, ${x.additional_review_count} perlu konfirmasi` : ""}</td>
       <td>${x.ignored_non_dao_count + x.external_rule_count}</td>
     </tr>`).join("")}</tbody></table></div>` : '<div class="empty">Belum ada dokumen. Masukkan JOP, OMR, WAM, atau PO pertama di atas.</div>';
+    $$("[data-open-doc]").forEach((b) => b.addEventListener("click", () => openDocument(Number(b.dataset.openDoc)).catch((e) => alert(e.message))));
   } catch (e) { target.innerHTML = msg("err", e.message); }
 }
+
+const modeText = { SINGLE_DATE: "Satu tanggal", DATE_RANGE: "Rentang tanggal", OPEN_ENDED: "Mulai tanggal, seterusnya", EXPLICIT_DATES: "Beberapa tanggal", UNKNOWN: "Tanggal tidak terbaca" };
+const isoOf = (v) => (v ? String(v).slice(0, 10) : "");
 
 function renderReview(payload) {
   state.lastReview = payload;
   $("#reviewEmpty").style.display = "none";
   const doc = payload.document;
   const rules = payload.rules || [];
-  const applied = rules.filter((r) => ["ACTIVE_DAO_RULE", "ADDITIONAL_DAO_RULE"].includes(r.scope)).length;
-  const skipped = rules.filter((r) => ["IGNORED_NON_DAO", "EXTERNAL_DEPENDENCY"].includes(r.scope)).length;
-  const period = (r) => `${fmtDate(r.effective_start)}${r.validity_mode === "OPEN_ENDED" ? " dan seterusnya" : r.effective_end && String(r.effective_end).slice(0, 10) !== String(r.effective_start).slice(0, 10) ? ` sampai ${fmtDate(r.effective_end)}` : ""}`;
+  const applied = doc.status === "APPROVED";
+  const used = (r) => ["ACTIVE_DAO_RULE", "ADDITIONAL_DAO_RULE", "REVIEW_ADDITIONAL_DAO"].includes(r.scope);
+  const nUse = rules.filter((r) => ["ACTIVE_DAO_RULE", "ADDITIONAL_DAO_RULE"].includes(r.scope)).length;
+  const nSkip = rules.filter((r) => ["IGNORED_NON_DAO", "EXTERNAL_DEPENDENCY"].includes(r.scope)).length;
+  const period = (r) => `${fmtDate(r.effective_start)}${r.validity_mode === "OPEN_ENDED" ? " dan seterusnya" : r.effective_end && isoOf(r.effective_end) !== isoOf(r.effective_start) ? ` sampai ${fmtDate(r.effective_end)}` : ""}`;
+  const dateEditor = (r) => `<form class="date-edit" data-rule="${r.id}">
+      <label class="field">Berlaku<select name="mode">${["SINGLE_DATE", "DATE_RANGE", "OPEN_ENDED"].map((m) => `<option value="${m}"${(r.validity_mode === m || (m === "SINGLE_DATE" && !["DATE_RANGE", "OPEN_ENDED"].includes(r.validity_mode))) ? " selected" : ""}>${modeText[m]}</option>`).join("")}</select></label>
+      <label class="field">Mulai<input type="date" name="start" value="${esc(isoOf(r.effective_start))}" required /></label>
+      <label class="field end-field">Sampai<input type="date" name="end" value="${esc(isoOf(r.effective_end))}" /></label>
+      <button type="submit" class="btn-ghost dark">Simpan tanggal</button>
+    </form>`;
   $("#reviewContent").innerHTML = `${payload.storageWarning ? msg("err", payload.storageWarning) : ""}
-    <p><b>${esc(doc.doc_type)}/${esc(doc.doc_number || "?")}</b>${doc.issued_at ? `, terbit ${new Date(doc.issued_at).toLocaleString("id-ID", { timeZone: "Asia/Jakarta", dateStyle: "medium", timeStyle: "short" })}` : ""}. ${applied} instruksi untuk KA stabling DAO, ${skipped} diabaikan.</p>
-    ${rules.map((r) => {
-      const use = ["ACTIVE_DAO_RULE", "ADDITIONAL_DAO_RULE", "REVIEW_ADDITIONAL_DAO"].includes(r.scope);
-      return `<div class="rule${use ? "" : " skip"}">
-        <div class="rule-head"><span><span class="ka">${esc(r.ka_no || "KA ?")}</span> <span style="text-transform:capitalize">${esc(r.train_name || "")}</span></span><span class="${use ? "signal ubah" : "signal off"}">${esc(scopeText[r.scope] || r.scope)}</span></div>
-        <div class="muted">Butir ${esc(r.clause || "—")}, DAOP ${esc(r.daop_owner || "?")}, ${period(r)}${r.status_action ? `, KA ${r.status_action === "BATAL" ? "dibatalkan" : "dijalankan"}` : ""}</div>
-        ${use && r.sf_after ? `<div style="margin-top:10px">${sfChange(r.sf_before, r.sf_after)}</div>` : ""}
-        ${use && Array.isArray(r.operations_json) && r.operations_json.length ? `<ul>${r.operations_json.map((op) => `<li>${op.action === "ADD" ? "Tambah" : op.action === "REMOVE" ? "Lepas" : "Batal"} ${esc(op.raw)}</li>`).join("")}</ul>` : ""}
-        ${r.scope === "REVIEW_ADDITIONAL_DAO" ? `<label class="confirm"><input type="checkbox" class="promote-additional" value="${r.id}" /> KA tambahan ini memang stabling DAO</label>` : ""}
-      </div>`;
-    }).join("")}
-    <div class="approve"><span class="muted">Hanya instruksi untuk KA stabling DAO yang diterapkan.</span><button id="approveDoc" class="btn" type="button">Terapkan</button></div>`;
-  $("#approveDoc").addEventListener("click", approveLastDocument);
+    <div class="doc-meta"><b>${esc(doc.doc_type)}/${esc(doc.doc_number || "?")}</b>
+      <span>Terbit: ${doc.issued_at ? new Date(doc.issued_at).toLocaleString("id-ID", { timeZone: "Asia/Jakarta", dateStyle: "medium", timeStyle: "short" }) : "tidak terbaca"}</span>
+      <span>${nUse} instruksi untuk KA stabling DAO, ${nSkip} diabaikan</span>
+      <span>${applied ? "Status: sudah diterapkan" : "Status: belum diterapkan"}</span></div>
+    <p class="hint">Tanggal terbit adalah tanggal dokumen dikeluarkan. Yang menentukan kapan perubahan berlaku adalah <b>tanggal berlaku</b> di setiap instruksi. Periksa dan koreksi sebelum menekan Terapkan.</p>
+    ${rules.map((r) => `<div class="rule${used(r) ? "" : " skip"}">
+        <div class="rule-head"><span><span class="ka">${esc(r.ka_no || "KA ?")}</span> <span style="text-transform:capitalize">${esc(r.train_name || "")}</span></span><span class="${used(r) ? "signal ubah" : "signal off"}">${esc(scopeText[r.scope] || r.scope)}</span></div>
+        <div class="berlaku${r.validity_mode === "UNKNOWN" || !r.effective_start ? " warn" : ""}">Berlaku: <b>${r.effective_start ? period(r) : "tanggal tidak terbaca"}</b>${r.dates_corrected ? ' <span class="muted">(dikoreksi admin)</span>' : ""}<span class="muted">, butir ${esc(r.clause || "—")}, DAOP ${esc(r.daop_owner || "?")}${r.status_action ? `, KA ${r.status_action === "BATAL" ? "dibatalkan" : "dijalankan"}` : ""}</span></div>
+        ${used(r) && !applied ? dateEditor(r) : ""}
+        ${used(r) && r.sf_after ? `<div style="margin-top:10px">${sfChange(r.sf_before, r.sf_after)}</div>` : ""}
+        ${used(r) && Array.isArray(r.operations_json) && r.operations_json.length ? `<ul>${r.operations_json.map((op) => `<li>${op.action === "ADD" ? "Tambah" : op.action === "REMOVE" ? "Lepas" : "Batal"} ${esc(op.raw)}</li>`).join("")}</ul>` : ""}
+        ${r.scope === "REVIEW_ADDITIONAL_DAO" && !applied ? `<label class="confirm"><input type="checkbox" class="promote-additional" value="${r.id}" /> KA tambahan ini memang stabling DAO</label>` : ""}
+      </div>`).join("")}
+    <div class="approve">${applied
+      ? `<span class="muted">Salah tanggal atau salah baca? Batalkan penerapan, koreksi, lalu terapkan ulang.</span><button id="revokeDoc" class="btn-ghost dark" type="button">Batalkan penerapan</button>`
+      : `<span class="muted">Hanya instruksi untuk KA stabling DAO yang diterapkan.</span><button id="approveDoc" class="btn" type="button">Terapkan</button>`}</div>`;
+  $("#approveDoc")?.addEventListener("click", approveLastDocument);
+  $("#revokeDoc")?.addEventListener("click", revokeLastDocument);
+  $$(".date-edit").forEach((f) => {
+    const sync = () => { f.querySelector(".end-field").hidden = f.mode.value !== "DATE_RANGE"; };
+    sync();
+    f.mode.addEventListener("change", sync);
+    f.addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      try {
+        await api("/api/rules/update", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ruleId: Number(f.dataset.rule), mode: f.mode.value, start: f.start.value, end: f.end.value }) });
+        await openDocument(doc.id, "Tanggal berlaku disimpan. Periksa lagi, lalu tekan Terapkan.");
+      } catch (e) { f.insertAdjacentHTML("afterend", msg("err", e.message)); }
+    });
+  });
+}
+
+async function openDocument(id, note) {
+  const d = await api(`/api/document?id=${id}`);
+  renderReview(d);
+  if (note) $("#reviewContent").insertAdjacentHTML("afterbegin", msg("ok", note));
+  $("#reviewPanel").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+async function revokeLastDocument() {
+  const doc = state.lastReview?.document;
+  if (!doc || !confirm(`Batalkan penerapan ${doc.doc_type}/${doc.doc_number || "?"}? Stamformasi kembali seperti sebelum dokumen ini diterapkan.`)) return;
+  try {
+    await api("/api/documents/revoke", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ documentId: doc.id }) });
+    await openDocument(doc.id, "Penerapan dibatalkan. Koreksi tanggal berlaku bila perlu, lalu tekan Terapkan lagi.");
+    await Promise.all([loadDocuments(), loadDay(), loadNotices()]);
+  } catch (e) { $("#reviewContent").insertAdjacentHTML("afterbegin", msg("err", e.message)); }
 }
 
 $("#docForm").addEventListener("submit", async (ev) => {
@@ -336,6 +382,7 @@ function setSession(session) {
   if (session) localStorage.setItem("tk26_session", JSON.stringify(session)); else localStorage.removeItem("tk26_session");
   document.body.classList.toggle("is-admin", Boolean(session));
   $("#adminButton").textContent = session ? "Keluar admin" : "Masuk admin";
+  if ($("#view-documents").classList.contains("active")) loadDocuments();
 }
 function openLogin() {
   $("#loginMsg").innerHTML = "";

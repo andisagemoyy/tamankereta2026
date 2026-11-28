@@ -188,7 +188,8 @@ export function approveDocument(state, documentId, promoteAdditionalRuleIds = []
     const latest = [...covering].sort((a, b) => String(b.effective_start).localeCompare(String(a.effective_start)) || b.id - a.id)[0];
     const formation = rule.sf_after || applyFormationOperations(latest?.formation || train.original_formation, rule.operations_json || []);
 
-    // Tutup realisasi berlaku sebelumnya sehari sebelum perubahan baru berlaku.
+    // Tutup realisasi berlaku sebelumnya sehari sebelum perubahan baru berlaku (dicatat agar bisa dibatalkan).
+    rule.closed_history = covering.map((h) => ({ id: h.id, prev_end: h.effective_end ?? null }));
     for (const h of covering) h.effective_end = dateOnly(h.effective_start) < start ? addDays(start, -1) : dateOnly(h.effective_start);
 
     const source = `${document.doc_type}/${document.doc_number || "?"}${rule.clause ? ` ${rule.clause}` : ""}`;
@@ -234,4 +235,50 @@ export function saveSnapshot(state, { date, kaNo, status, realizedFormation, sou
     state.snapshots.push(row);
   }
   return { snapshot: row };
+}
+
+const ISO = /^\d{4}-\d{2}-\d{2}$/;
+const MODES = ["SINGLE_DATE", "DATE_RANGE", "OPEN_ENDED"];
+
+/** Koreksi tanggal berlaku oleh admin (hanya sebelum diterapkan). */
+export function updateRuleDates(state, ruleId, { mode, start, end }) {
+  const rule = state.rules.find((r) => r.id === ruleId);
+  if (!rule) return { error: "Instruksi tidak ditemukan.", status: 404 };
+  if (rule.approved) return { error: "Instruksi sudah diterapkan. Batalkan penerapan dokumen dulu, lalu koreksi tanggalnya.", status: 409 };
+  if (!MODES.includes(mode)) return { error: "Jenis berlaku tidak dikenal.", status: 400 };
+  if (!ISO.test(start || "")) return { error: "Tanggal mulai wajib diisi.", status: 400 };
+  if (mode === "DATE_RANGE" && (!ISO.test(end || "") || end < start)) return { error: "Tanggal akhir wajib diisi dan tidak boleh sebelum tanggal mulai.", status: 400 };
+  rule.validity_mode = mode;
+  rule.effective_start = start;
+  rule.effective_end = mode === "DATE_RANGE" ? end : mode === "SINGLE_DATE" ? start : null;
+  rule.explicit_dates_json = mode === "SINGLE_DATE" ? [start] : [];
+  rule.dates_corrected = true;
+  for (const a of state.additional.filter((x) => x.rule_id === rule.id)) {
+    Object.assign(a, { validity_mode: rule.validity_mode, effective_start: rule.effective_start, effective_end: rule.effective_end, explicit_dates_json: rule.explicit_dates_json });
+  }
+  return { rule };
+}
+
+/** Batalkan penerapan dokumen: kembalikan stamformasi, KA tambahan, dan hapus pemberitahuannya. */
+export function revokeDocument(state, documentId) {
+  const document = state.documents.find((d) => d.id === documentId);
+  if (!document) return null;
+  const rules = state.rules.filter((r) => r.document_id === documentId && r.approved);
+  for (const rule of rules) {
+    if (rule.materialized) {
+      state.history = state.history.filter((h) => h.rule_id !== rule.id);
+      for (const c of rule.closed_history || []) {
+        const h = state.history.find((x) => x.id === c.id);
+        if (h) h.effective_end = c.prev_end;
+      }
+      rule.materialized = false;
+      rule.closed_history = [];
+    }
+    rule.approved = false;
+  }
+  for (const a of state.additional.filter((x) => x.document_id === documentId)) a.approved = false;
+  state.notices = (state.notices || []).filter((n) => n.document_id !== documentId);
+  document.status = "REVIEW";
+  document.revoked_at = nowIso();
+  return { ok: true, revokedRules: rules.length };
 }
