@@ -7,7 +7,7 @@ self.addEventListener("push", (event) => {
   try { data = event.data ? event.data.json() : {}; } catch { data = { title: "Taman Kereta Jakarta Kota", body: event.data?.text() || "" }; }
   event.waitUntil(self.registration.showNotification(data.title || "Perubahan stamformasi", {
     body: data.body || "Ada perubahan untuk KA stabling DAO.",
-    icon: "/icons/icon-192.png",
+    icon: "/icons/kai-192.png",
     badge: "/icons/badge-96.png",
     tag: data.tag || "taman-kereta",
     renotify: true,
