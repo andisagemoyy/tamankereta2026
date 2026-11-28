@@ -7,4 +7,4 @@ Format kolom yang dipakai:
 | No | KA Datang (Ganjil) | KA Berangkat (Genap) | Nama KA | Relasi | Realisasi Stamformasi | Keterangan |
 |---|---|---|---|---|---|---|
 
-Isi file ini menjadi `supabase/seed_gapeka2026.sql`: tabel `trains` (52 baris, datang & berangkat terpisah) dan `formation_history` (realisasi awal mulai 1 Des 2026).
+Isi file ini menjadi `netlify/lib/master.mjs` (52 baris, datang dan berangkat terpisah). SF GAPEKA berlaku mulai 1 Des 2026.

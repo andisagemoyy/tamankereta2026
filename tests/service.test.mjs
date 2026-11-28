@@ -1,0 +1,128 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { MASTER_TRAINS } from "../netlify/lib/master.mjs";
+import { addParsedDocument, approveDocument, buildCalendar, buildDay, listDocuments, listTrains, saveSnapshot } from "../netlify/lib/service.mjs";
+import { emptyState, mutateState, readState, setStoreBackend } from "../netlify/lib/store.mjs";
+
+function memoryBackend() {
+  const data = new Map();
+  let n = 0;
+  return {
+    data,
+    async getWithMetadata(key) { const v = data.get(key); return v ? { data: structuredClone(v.value), etag: v.etag, metadata: {} } : null; },
+    async setJSON(key, value, opts = {}) {
+      const cur = data.get(key);
+      if (opts.onlyIfNew && cur) return { modified: false };
+      if (opts.onlyIfMatch && (!cur || cur.etag !== opts.onlyIfMatch)) return { modified: false };
+      const etag = `e${++n}`; data.set(key, { value: structuredClone(value), etag }); return { modified: true, etag };
+    },
+    async set(key, value) { data.set(key, { value, etag: `e${++n}` }); return { modified: true }; },
+  };
+}
+
+test("master GAPEKA 2026: 52 KA, 26 datang, 6 fakultatif, pasangan saling menunjuk", () => {
+  assert.equal(MASTER_TRAINS.length, 52);
+  assert.equal(MASTER_TRAINS.filter((t) => t.direction === "DATANG").length, 26);
+  assert.equal(MASTER_TRAINS.filter((t) => t.service_type === "FAKULTATIF").length, 6);
+  const byKa = new Map(MASTER_TRAINS.map((t) => [t.ka_no, t]));
+  for (const t of MASTER_TRAINS) assert.equal(byKa.get(t.pair_ka)?.pair_ka, t.ka_no, t.ka_no);
+  assert.equal(new Set(MASTER_TRAINS.map((t) => t.ka_no)).size, 52);
+});
+
+test("state kosong: baseline 52 KA mulai 1 Des 2026; sebelum itu tetap SF GAPEKA", () => {
+  const s = emptyState();
+  assert.equal(s.history.length, 52);
+  const d = buildDay(s, "2026-12-01");
+  assert.equal(d.length, 52);
+  assert.equal(d.filter((t) => t.status === "TIDAK_JALAN").length, 6);
+  assert.equal(d.filter((t) => t.modified).length, 0);
+  assert.equal(buildDay(s, "2026-11-28").find((t) => t.kaNo === "R138").plannedFormation, "8K1SS-1M1-1P");
+});
+
+test("alur penuh: JOP campuran → hanya KA DAO diterapkan, idempoten, tampil di hari & kalender", () => {
+  const s = emptyState();
+  const r = addParsedDocument(s, { text: `jop/1 30/11-'26 1000
+2. terkait penetapan sf kami atur sebagai berikut:
+   a. manager operasi daop 1 jak
+      tanggal 5 desember 2026
+      lepas 1k1.ss dan tambahkan (dinas) 1k1.panoramic tm f
+      pada sf plb 138 (parahyangan) relasi gmr-bd
+      sf semula 8k1ss-1m1-1p
+      menjadi 1k1panoramic-7k1ss-1m1-1p
+      tambahkan 1k1ss pada ka 7 (argo bromo anggrek) relasi gmr-sbi
+   b. manajer operasi daop 2 bd
+      tanggal 5 desember 2026
+      atur sf plb 137 (parahyangan) relasi bd-gmr
+   c. manager operasi daop 1 jak
+      tanggal 6 desember 2026
+      jalankan ka r79f (gajayana fakultatif) relasi ml-gmr
+3. demikian.` });
+  assert.deepEqual(r.counts, { activeDao: 2, additionalDao: 0, additionalReview: 0, ignoredNonDao: 1, external: 1 });
+  assert.equal(buildDay(s, "2026-12-05").find((t) => t.kaNo === "R138").modified, false, "belum diterapkan");
+
+  const a = approveDocument(s, r.document.id);
+  assert.equal(a.approvedRules.length, 2);
+  assert.equal(approveDocument(s, r.document.id).approvedRules.length, 0, "klik kedua tidak menerapkan ulang");
+
+  const d5 = buildDay(s, "2026-12-05");
+  assert.equal(d5.find((t) => t.kaNo === "R138").plannedFormation, "1k1panoramic-7k1ss-1m1-1p");
+  assert.equal(d5.find((t) => t.kaNo === "R41").modified, false, "pasangan datang tidak ikut berubah");
+  assert.equal(buildDay(s, "2026-12-06").find((t) => t.kaNo === "R138").modified, false);
+  assert.equal(buildDay(s, "2026-12-06").find((t) => t.kaNo === "R79F").status, "JALAN");
+  assert.equal(buildDay(s, "2026-12-07").find((t) => t.kaNo === "R79F").status, "TIDAK_JALAN");
+
+  const cal = buildCalendar(s, "2026-12-04", 4);
+  assert.deepEqual(cal.map((c) => c.temporaryModified), [0, 1, 1, 0]);
+  assert.equal(listDocuments(s)[0].status, "APPROVED");
+});
+
+test("OMR 'mulai ...' menjadi SF berlaku seterusnya dan menutup baseline", () => {
+  const s = emptyState();
+  const r = addParsedDocument(s, { text: `omr/12 01/12-'26 0900
+2. pengaturan stamformasi:
+   a. manager operasi daop 1 jak
+      mulai tanggal 10 desember 2026
+      atur sf ka r54 (brawijaya) relasi gmr-ml
+      sf semula 8k1ni-1m1-1p
+      menjadi 9k1ni-1m1-1p
+3. demikian.` });
+  const a = approveDocument(s, r.document.id);
+  assert.equal(a.persistentUpdates.length, 1);
+  const train = MASTER_TRAINS.find((t) => t.ka_no === "R54");
+  const rows = s.history.filter((h) => h.train_id === train.id);
+  assert.equal(rows.find((h) => h.source === "BASELINE/GAPEKA2026").effective_end, "2026-12-09");
+  assert.equal(buildDay(s, "2026-12-09").find((t) => t.kaNo === "R54").plannedFormation, "8K1NI-1M1-1P");
+  const later = buildDay(s, "2027-01-15").find((t) => t.kaNo === "R54");
+  assert.equal(later.plannedFormation, "9k1ni-1m1-1p");
+  assert.deepEqual(later.omrSources, ["OMR/12 2.a"]);
+  assert.equal(listTrains(s).find((t) => t.ka_no === "R54").current_realization_source, "OMR/12 2.a");
+});
+
+test("realisasi: KA DAO tersimpan (dengan/tanpa R), KA lain ditolak", () => {
+  const s = emptyState();
+  assert.ok(saveSnapshot(s, { date: "2026-12-05", kaNo: "138", status: "JALAN", realizedFormation: "9K1SS-1M1-1P", source: "PPKA" }).snapshot);
+  saveSnapshot(s, { date: "2026-12-05", kaNo: "R138", status: "JALAN", realizedFormation: "10K1SS-1M1-1P" });
+  assert.equal(s.snapshots.length, 1, "upsert per tanggal + KA");
+  assert.equal(buildDay(s, "2026-12-05").find((t) => t.kaNo === "R138").realization.formation, "10K1SS-1M1-1P");
+  assert.ok(saveSnapshot(s, { date: "2026-12-05", kaNo: "7", status: "JALAN" }).error);
+});
+
+test("store: mutateState menyimpan ke Blobs dan mengulang bila etag bentrok", async () => {
+  const mem = memoryBackend();
+  setStoreBackend(mem);
+  try {
+    assert.equal((await readState()).documents.length, 0);
+    const text = await readFile(new URL("../samples/JOP_178_GAPEKA2025.txt", import.meta.url), "utf8");
+    await mutateState((s) => addParsedDocument(s, { text }));
+    let first = true;
+    await mutateState(async (s) => {
+      if (first) { first = false; await mem.setJSON("state-v1", { ...(await mem.getWithMetadata("state-v1")).data, poke: 1 }); }
+      return addParsedDocument(s, { text });
+    });
+    const s = await readState();
+    assert.equal(s.documents.length, 2);
+    assert.equal(s.poke, 1, "perubahan admin lain tidak tertimpa");
+    assert.deepEqual(s.documents.map((d) => d.id), [1, 2]);
+  } finally { setStoreBackend(null); }
+});

@@ -83,7 +83,7 @@ async function health() {
     el.textContent = `Tersambung, ${d.trains} KA master`;
     el.className = "conn ok";
   } catch {
-    el.textContent = "Database belum tersambung";
+    el.textContent = "Server belum bisa dihubungi";
     el.className = "conn err";
   }
 }

@@ -1,0 +1,184 @@
+// Operasi Taman Kereta di atas state (lihat store.mjs). Fungsi di sini murni terhadap
+// objek state sehingga mudah diuji tanpa Netlify.
+import { addDays, buildCalendarFromContext, buildDayFromContext, dateOnly, kaKey } from "./calendar-engine.mjs";
+import { MASTER_TRAINS } from "./master.mjs";
+import { applyFormationOperations, classifyRuleForDao, parseDocumentText } from "./parser.mjs";
+import { nextId } from "./store.mjs";
+
+const nowIso = () => new Date().toISOString();
+const overlaps = (start, end, mode, from, to) => {
+  const s = dateOnly(start);
+  if (!s || s > to) return false;
+  const e = dateOnly(end);
+  return !e || e >= from || String(mode).toUpperCase() === "OPEN_ENDED";
+};
+const docOf = (state, id) => state.documents.find((d) => d.id === id) || {};
+
+export function findMasterTrain(ka) {
+  const key = kaKey(ka);
+  return key ? MASTER_TRAINS.find((t) => t.active !== false && kaKey(t.ka_no) === key) || null : null;
+}
+
+export function contextForRange(state, from, to) {
+  const rules = state.rules
+    .filter((r) => r.approved && r.scope === "ACTIVE_DAO_RULE" && !r.materialized)
+    .filter((r) => overlaps(r.effective_start, r.effective_end, r.validity_mode, from, to))
+    .map((r) => { const d = docOf(state, r.document_id); return { ...r, doc_type: d.doc_type, doc_number: d.doc_number, issued_at: d.issued_at }; })
+    .sort((a, b) => String(a.issued_at || "").localeCompare(String(b.issued_at || "")) || a.id - b.id);
+  const historyRows = state.history.filter((h) => dateOnly(h.effective_start) <= to && (!h.effective_end || dateOnly(h.effective_end) >= from));
+  const snapshots = state.snapshots.filter((s) => s.snapshot_date >= from && s.snapshot_date <= to);
+  const additionalServices = state.additional
+    .filter((s) => s.approved && s.active !== false && String(s.stabling).toUpperCase() === "DAO")
+    .filter((s) => overlaps(s.effective_start, s.effective_end, s.validity_mode, from, to))
+    .map((s) => { const d = docOf(state, s.document_id); return { ...s, doc_type: d.doc_type, doc_number: d.doc_number }; });
+  return { trains: MASTER_TRAINS, historyRows, rules, snapshots, additionalServices };
+}
+
+export const buildDay = (state, date) => buildDayFromContext(date, contextForRange(state, date, date));
+export function buildCalendar(state, from, days) {
+  return buildCalendarFromContext(from, days, contextForRange(state, from, addDays(from, days - 1)));
+}
+
+export function listTrains(state) {
+  return MASTER_TRAINS.map((t) => {
+    const cur = state.history
+      .filter((h) => h.train_id === t.id && h.effective_end == null)
+      .sort((a, b) => String(b.effective_start).localeCompare(String(a.effective_start)) || b.id - a.id)[0];
+    return {
+      ...t,
+      current_realized_formation: cur?.formation ?? null,
+      current_realization_source: cur?.source ?? null,
+      current_realization_from: cur?.effective_start ?? null,
+      current_realization_until: cur?.effective_end ?? null,
+      current_realization_notes: cur?.notes ?? null,
+    };
+  });
+}
+
+export function listDocuments(state) {
+  return state.documents.map((d) => {
+    const rs = state.rules.filter((r) => r.document_id === d.id);
+    const count = (scope) => rs.filter((r) => r.scope === scope).length;
+    return {
+      id: d.id, doc_type: d.doc_type, doc_number: d.doc_number, issued_at: d.issued_at, filename: d.filename,
+      status: d.status, created_at: d.created_at, rule_count: rs.length,
+      dao_rule_count: count("ACTIVE_DAO_RULE"), additional_rule_count: count("ADDITIONAL_DAO_RULE"),
+      additional_review_count: count("REVIEW_ADDITIONAL_DAO"), ignored_non_dao_count: count("IGNORED_NON_DAO"),
+      external_rule_count: count("EXTERNAL_DEPENDENCY"),
+    };
+  }).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+}
+
+export function getDocument(state, id) {
+  const document = state.documents.find((d) => d.id === id);
+  if (!document) return null;
+  return { document, rules: state.rules.filter((r) => r.document_id === id) };
+}
+
+/** Parse teks dokumen, saring DAO, simpan sebagai draft (status REVIEW). */
+export function addParsedDocument(state, { text, filename = null, blobKey = null }) {
+  const parsedRaw = parseDocumentText(text);
+  const classified = parsedRaw.rules.map((r) => classifyRuleForDao(r, MASTER_TRAINS));
+  const created = nowIso();
+  const document = {
+    id: nextId(state, "document"), doc_type: parsedRaw.docType, doc_number: parsedRaw.docNumber, issued_at: parsedRaw.issuedAt,
+    filename, blob_key: blobKey, text_key: null, references_json: parsedRaw.references, status: "REVIEW", created_at: created,
+  };
+  document.text_key = `doc-text/${document.id}`;
+  state.documents.push(document);
+
+  const rules = classified.map((r) => ({
+    id: nextId(state, "rule"), document_id: document.id, clause: r.clause, scope: r.scope, daop_owner: r.daopOwner,
+    validity_mode: r.validityMode, effective_start: r.effectiveStart, effective_end: r.effectiveEnd,
+    explicit_dates_json: r.explicitDates || [], ka_no: r.kaNo, train_name: r.trainName, route: r.route,
+    sf_before: r.sfBefore, sf_after: r.sfAfter, operations_json: r.operations || [], status_action: r.statusAction,
+    inherit_from_ka: r.inheritFromKa, notes: r.notes, confidence: Number(r.confidence), target_kind: r.targetKind,
+    ignored_reason: r.ignoredReason, approved: false, materialized: false, created_at: created,
+  }));
+  state.rules.push(...rules);
+
+  // KA tambahan tersimpan sebagai draft; aktif setelah admin menerapkan dokumen.
+  for (const r of rules.filter((x) => ["ADDITIONAL_DAO_RULE", "REVIEW_ADDITIONAL_DAO"].includes(x.scope))) {
+    state.additional.push({
+      id: nextId(state, "additional"), document_id: document.id, rule_id: r.id, ka_no: r.ka_no, train_name: r.train_name,
+      route: r.route, station: r.route ? String(r.route).split("-")[0] : "GMR", stabling: "DAO",
+      effective_start: r.effective_start, effective_end: r.effective_end, explicit_dates_json: r.explicit_dates_json,
+      validity_mode: r.validity_mode || "UNKNOWN", formation: r.sf_after, status: r.status_action || "JALAN",
+      notes: r.notes, approved: false, active: true, created_at: created,
+    });
+  }
+
+  const count = (scope) => rules.filter((r) => r.scope === scope).length;
+  return {
+    document, rules, parsed: { ...parsedRaw, rules: classified },
+    counts: { activeDao: count("ACTIVE_DAO_RULE"), additionalDao: count("ADDITIONAL_DAO_RULE"), additionalReview: count("REVIEW_ADDITIONAL_DAO"), ignoredNonDao: count("IGNORED_NON_DAO"), external: count("EXTERNAL_DEPENDENCY") },
+  };
+}
+
+/** Terapkan dokumen. Aman diklik berulang: rule yang sudah approved tidak diproses ulang. */
+export function approveDocument(state, documentId, promoteAdditionalRuleIds = []) {
+  const document = state.documents.find((d) => d.id === documentId);
+  if (!document) return null;
+  const docRules = state.rules.filter((r) => r.document_id === documentId);
+
+  for (const r of docRules) {
+    if (r.scope === "REVIEW_ADDITIONAL_DAO" && promoteAdditionalRuleIds.includes(r.id)) {
+      r.scope = "ADDITIONAL_DAO_RULE";
+      r.ignored_reason = null;
+    }
+  }
+  const approved = docRules.filter((r) => ["ACTIVE_DAO_RULE", "ADDITIONAL_DAO_RULE"].includes(r.scope) && !r.approved);
+  approved.forEach((r) => { r.approved = true; });
+
+  const persistentUpdates = [];
+  for (const rule of approved) {
+    if (rule.scope !== "ACTIVE_DAO_RULE") continue;
+    if (String(rule.validity_mode || "").toUpperCase() !== "OPEN_ENDED") continue;
+    if ((!rule.sf_after && !(rule.operations_json || []).length) || rule.status_action || !rule.effective_start) continue;
+    const train = findMasterTrain(rule.ka_no);
+    if (!train) continue;
+    const start = dateOnly(rule.effective_start);
+    const covering = state.history.filter((h) => h.train_id === train.id && dateOnly(h.effective_start) <= start && (!h.effective_end || dateOnly(h.effective_end) >= start));
+    const latest = [...covering].sort((a, b) => String(b.effective_start).localeCompare(String(a.effective_start)) || b.id - a.id)[0];
+    const formation = rule.sf_after || applyFormationOperations(latest?.formation || train.original_formation, rule.operations_json || []);
+
+    // Tutup realisasi berlaku sebelumnya sehari sebelum perubahan baru berlaku.
+    for (const h of covering) h.effective_end = dateOnly(h.effective_start) < start ? addDays(start, -1) : dateOnly(h.effective_start);
+
+    const source = `${document.doc_type}/${document.doc_number || "?"}${rule.clause ? ` ${rule.clause}` : ""}`;
+    let row = state.history.find((h) => h.rule_id === rule.id);
+    if (row) Object.assign(row, { formation, source, notes: rule.notes, effective_start: start, effective_end: null });
+    else {
+      row = { id: nextId(state, "history"), train_id: train.id, effective_start: start, effective_end: null, formation, source, document_id: document.id, rule_id: rule.id, notes: rule.notes };
+      state.history.push(row);
+    }
+    persistentUpdates.push(row);
+    rule.materialized = true;
+  }
+
+  for (const s of state.additional) {
+    const r = state.rules.find((x) => x.id === s.rule_id);
+    if (r && r.document_id === documentId && r.approved && r.scope === "ADDITIONAL_DAO_RULE") s.approved = true;
+  }
+  document.status = "APPROVED";
+  document.approved_at = nowIso();
+  return {
+    ok: true, approvedRules: approved, persistentUpdates,
+    ignoredRules: docRules.filter((r) => ["IGNORED_NON_DAO", "EXTERNAL_DEPENDENCY", "REVIEW_ADDITIONAL_DAO"].includes(r.scope)).map(({ id, ka_no, scope, ignored_reason }) => ({ id, ka_no, scope, ignored_reason })),
+  };
+}
+
+/** Simpan realisasi harian; hanya untuk KA stabling DAO atau KA tambahan DAO aktif. */
+export function saveSnapshot(state, { date, kaNo, status, realizedFormation, source, notes }) {
+  const key = kaKey(kaNo);
+  const allowed = findMasterTrain(kaNo) || state.additional.some((s) => s.approved && s.active !== false && kaKey(s.ka_no) === key);
+  if (!allowed) return { error: "KA ini bukan rangkaian stabling DAO, jadi realisasinya tidak dicatat di Taman Kereta Jakarta Kota." };
+  const now = nowIso();
+  let row = state.snapshots.find((s) => s.snapshot_date === date && kaKey(s.ka_no) === key);
+  if (row) Object.assign(row, { status, realized_formation: realizedFormation || null, source: source || null, notes: notes || null, updated_at: now });
+  else {
+    row = { id: nextId(state, "snapshot"), snapshot_date: date, ka_no: kaNo, status, realized_formation: realizedFormation || null, source: source || null, notes: notes || null, created_at: now, updated_at: now };
+    state.snapshots.push(row);
+  }
+  return { snapshot: row };
+}
