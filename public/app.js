@@ -22,37 +22,14 @@ function today() {
 }
 const msg = (kind, text) => `<div class="msg ${kind}">${esc(text)}</div>`;
 
-/* ---------- Diagram rangkaian ---------- */
-function carClass(label) {
-  const u = String(label).toUpperCase();
-  if (/LUX|WIS|PRIO|PANO|SUITE|COMP|IMPERIAL/.test(u)) return "prem";
-  if (/^K1/.test(u)) return "k1";
-  if (/^K[23]/.test(u)) return "k3";
-  if (/^M/.test(u)) return "m";
-  if (/^(P|B|BP)\b|^P|^B/.test(u)) return "p";
-  return "x";
+/* ---------- Stamformasi (teks) ---------- */
+function sfHTML(formation, { compareTo = null, before = false } = {}) {
+  if (!formation) return '<span class="muted">—</span>';
+  return `<span class="sf${before ? " before" : ""}${compareTo && compareTo !== formation ? " changed" : ""}">${esc(formation)}</span>`;
 }
-const canon = (label) => String(label).toUpperCase().replace(/\bSS\s*\(\s*NG\s*\)/g, "SSNG").replace(/[^A-Z0-9]/g, "");
-function parseConsist(formation) {
-  return String(formation || "").split("-").map((t) => t.trim()).filter(Boolean).map((t) => {
-    const m = t.match(/^(\d+)\s*(.+)$/);
-    return m ? { n: Math.min(Number(m[1]), 20), label: m[2] } : { n: 1, label: t };
-  });
-}
-function consistHTML(formation, { compareTo = null, before = false } = {}) {
-  const tokens = parseConsist(formation);
-  if (!tokens.length) return '<span class="muted">—</span>';
-  const base = {};
-  for (const t of parseConsist(compareTo)) base[canon(t.label)] = (base[canon(t.label)] || 0) + t.n;
-  let i = 0;
-  const cars = tokens.map((t) => {
-    const key = canon(t.label);
-    const extra = compareTo ? Math.max(0, t.n - (base[key] || 0)) : 0;
-    base[key] = Math.max(0, (base[key] || 0) - t.n);
-    return Array.from({ length: t.n }, (_, k) => `<span class="car ${carClass(t.label)}${k >= t.n - extra ? " add" : ""}" style="--i:${i++}" title="${esc(t.label)}"></span>`).join("");
-  }).join("");
-  const text = tokens.map((t) => `${t.n} ${t.label}`).join(", ");
-  return `<div class="consist${before ? " before" : ""}" role="img" aria-label="Stamformasi ${esc(text)}">${cars}</div><div class="consist-text">${esc(formation)}</div>`;
+function sfChange(from, to) {
+  if (!from || from === to) return sfHTML(to);
+  return `<div class="sf-change"><span class="muted">Semula</span>${sfHTML(from, { before: true })}<span class="muted">Menjadi</span>${sfHTML(to, { compareTo: from })}</div>`;
 }
 
 /* ---------- Status ---------- */
@@ -111,6 +88,7 @@ async function loadDay() {
     $("#daySummary").innerHTML = parts.join(", ") + ".";
     renderChanges(changed);
     renderDayTable();
+    updateDepot(ts);
   } catch (e) {
     $("#daySummary").textContent = "Program operasi tidak dapat dimuat.";
     $("#dayTable").innerHTML = msg("err", e.message);
@@ -130,7 +108,7 @@ function renderChanges(list) {
     return `<article class="change">
       <div class="change-top"><span class="ka">${esc(t.kaNo)}</span><span class="leg-name">${esc(t.name)}</span><span class="muted">${esc(dirText(t))} ${esc(t.route || "")}</span>${signal(t)}</div>
       <p class="change-why">${esc(why || "Perubahan stamformasi")}</p>
-      ${before ? `<div class="consist-pair"><div class="consist-row"><span>Semula</span><div>${consistHTML(t.persistentFormation, { before: true })}</div></div><div class="consist-row"><span>Menjadi</span><div>${consistHTML(t.plannedFormation, { compareTo: t.persistentFormation })}</div></div></div>` : consistHTML(t.plannedFormation)}
+      ${before ? sfChange(t.persistentFormation, t.plannedFormation) : sfHTML(t.plannedFormation)}
     </article>`;
   }).join("");
 }
@@ -150,7 +128,7 @@ function legHTML(t) {
     <div class="leg-id"><span class="ka">${esc(t.kaNo)}</span>${t.fakultatif ? '<span class="tag">Fakultatif</span>' : ""}${signal(t)}</div>
     <div class="leg-name">${esc(t.name)}</div>
     <div class="leg-route">${esc(t.route || "")}</div>
-    ${consistHTML(t.plannedFormation, { compareTo: t.temporaryModified ? t.persistentFormation : null })}
+    <div class="leg-sf">${sfHTML(t.plannedFormation, { compareTo: t.temporaryModified ? t.persistentFormation : null })}</div>
     <details><summary>Detail</summary><dl class="facts">${facts.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl></details>
   </div>`;
 }
@@ -188,9 +166,35 @@ $$("#dayFilter button").forEach((b) => b.addEventListener("click", () => {
   renderDayTable();
 }));
 
-$("#legendBody").innerHTML = `<div class="legend-grid">${[
-  ["k1", "K1 eksekutif"], ["k3", "K3 ekonomi"], ["prem", "Luxury, priority, panoramic, wisata"], ["m", "Kereta makan (M)"], ["p", "Pembangkit dan bagasi (P, B)"], ["x", "Lainnya"],
-].map(([c, l]) => `<span><span class="car ${c}"></span>${l}</span>`).join("")}<span><span class="car k1 add"></span>Gerbong yang ditambahkan dokumen</span></div>`;
+/* ---------- Portal 3D ---------- */
+let depot = null;
+let depotLoading = null;
+async function updateDepot(trains) {
+  const section = $("#depotSection");
+  try {
+    if (!depot) {
+      depotLoading ||= import("/depot3d.js").then((mod) => {
+        if (!mod.webglAvailable()) throw new Error("WebGL tidak tersedia");
+        return mod.createDepot($("#depot"), { onSelect: showDepotInfo });
+      });
+      depot = await depotLoading;
+    }
+    depot.update(trains);
+    $("#depotInfo").hidden = true;
+  } catch (e) {
+    console.warn("Portal 3D tidak dimuat:", e.message);
+    section.hidden = true;
+  }
+}
+function showDepotInfo(pair) {
+  const box = $("#depotInfo");
+  if (!pair) { box.hidden = true; return; }
+  const leg = (t, label) => t ? `<div class="info-leg"><div class="leg-dir">${label}</div><div class="leg-id"><span class="ka">${esc(t.kaNo)}</span>${t.fakultatif ? '<span class="tag">Fakultatif</span>' : ""}${signal(t)}</div><div class="leg-name">${esc(t.name)} <span class="muted">${esc(t.route || "")}</span></div><div class="leg-sf">${t.status === "TIDAK_JALAN" ? '<span class="muted">Tidak dijalankan pada tanggal ini</span>' : sfChange(t.temporaryModified ? t.persistentFormation : null, t.plannedFormation)}</div>${allSources(t).length ? `<div class="muted">Dokumen: ${allSources(t).map(esc).join(", ")}</div>` : ""}</div>` : "";
+  box.innerHTML = `<button type="button" class="info-close" aria-label="Tutup detail">×</button>${leg(pair.arr, "Datang")}${leg(pair.dep, pair.dep?.direction === "BERANGKAT" ? "Berangkat" : "KA tambahan")}`;
+  box.hidden = false;
+  box.querySelector(".info-close").addEventListener("click", () => depot?.select(-1));
+}
+$("#depotReset").addEventListener("click", () => { depot?.resetView(); $("#depotInfo").hidden = true; });
 
 /* ---------- 31 hari ---------- */
 async function loadCalendar() {
@@ -220,7 +224,7 @@ async function loadCalendar() {
       <td><span class="ka">${esc(r.ka)}</span><div class="muted">${esc(dirText(r))}</div></td>
       <td>${esc(r.name || "—")}<div class="muted">${esc(r.route || "")}</div></td>
       <td>${signal({ ...r, modified: r.temporary })}</td>
-      <td>${r.status === "TIDAK_JALAN" ? "—" : consistHTML(r.formation, { compareTo: r.persistentFormation })}</td>
+      <td>${r.status === "TIDAK_JALAN" ? "—" : sfChange(r.persistentFormation, r.formation)}</td>
       <td>${(r.sources || []).map((s) => `<span class="src">${esc(s)}</span>`).join("") || (r.isAdditional ? "KA tambahan" : "—")}</td>
     </tr>`).join("")}</tbody></table></div>` : '<div class="empty">Tidak ada perubahan dalam 31 hari ini. Semua KA memakai stamformasi berlaku.</div>';
   } catch (e) {
@@ -244,7 +248,7 @@ async function loadTrains() {
         <td>${t.direction === "DATANG" ? "Datang" : "Berangkat"}</td>
         <td>${esc(t.name)}<div class="muted">${esc(t.route || "")}</div></td>
         <td>${esc(t.pair_ka || "—")}</td>
-        <td>${consistHTML(sf, { compareTo: sf !== t.original_formation ? t.original_formation : null })}</td>
+        <td>${sfHTML(sf, { compareTo: t.original_formation })}${sf !== t.original_formation ? `<div class="muted">GAPEKA: ${esc(t.original_formation)}</div>` : ""}</td>
         <td>${esc(src)}<div class="muted">${t.current_realization_from ? `sejak ${fmtDate(t.current_realization_from)}` : ""}</div></td>
       </tr>`;
     }).join("")}</tbody></table></div>`;
@@ -291,7 +295,7 @@ function renderReview(payload) {
       return `<div class="rule${use ? "" : " skip"}">
         <div class="rule-head"><span><span class="ka">${esc(r.ka_no || "KA ?")}</span> <span style="text-transform:capitalize">${esc(r.train_name || "")}</span></span><span class="${use ? "signal ubah" : "signal off"}">${esc(scopeText[r.scope] || r.scope)}</span></div>
         <div class="muted">Butir ${esc(r.clause || "—")}, DAOP ${esc(r.daop_owner || "?")}, ${period(r)}${r.status_action ? `, KA ${r.status_action === "BATAL" ? "dibatalkan" : "dijalankan"}` : ""}</div>
-        ${use && r.sf_after ? `<div class="consist-pair" style="margin-top:10px">${r.sf_before ? `<div class="consist-row"><span>Semula</span><div>${consistHTML(r.sf_before, { before: true })}</div></div>` : ""}<div class="consist-row"><span>Menjadi</span><div>${consistHTML(r.sf_after, { compareTo: r.sf_before })}</div></div></div>` : ""}
+        ${use && r.sf_after ? `<div style="margin-top:10px">${sfChange(r.sf_before, r.sf_after)}</div>` : ""}
         ${use && Array.isArray(r.operations_json) && r.operations_json.length ? `<ul>${r.operations_json.map((op) => `<li>${op.action === "ADD" ? "Tambah" : op.action === "REMOVE" ? "Lepas" : "Batal"} ${esc(op.raw)}</li>`).join("")}</ul>` : ""}
         ${r.scope === "REVIEW_ADDITIONAL_DAO" ? `<label class="confirm"><input type="checkbox" class="promote-additional" value="${r.id}" /> KA tambahan ini memang stabling DAO</label>` : ""}
       </div>`;

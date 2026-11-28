@@ -95,21 +95,33 @@ h1,h2,h3{line-height:1.15;margin:0}
 .change-why{color:var(--iron);font-size:15px;margin:4px 0 10px}
 .calm{color:var(--iron);margin:6px 0 0}
 
-/* Diagram rangkaian */
-.consist{display:inline-flex;flex-wrap:wrap;align-items:center;gap:3px;padding-bottom:6px;background:linear-gradient(var(--iron),var(--iron)) left bottom/100% 2px no-repeat;max-width:100%}
-.car{width:22px;height:15px;border-radius:3px 3px 2px 2px;background:var(--car-x);position:relative}
-.car::after{content:"";position:absolute;left:3px;right:3px;top:4px;height:3px;background:rgba(255,255,255,.35);border-radius:1px}
-.car.k1{background:var(--car-k1)}
-.car.k3{background:var(--car-k3)}
-.car.prem{background:var(--car-prem)}
-.car.m{background:var(--car-m)}
-.car.p{background:var(--car-p)}
-.car.add{outline:2px solid var(--caution);outline-offset:1px}
-.consist.before{opacity:.45}
-.consist-text{font-size:14px;color:var(--iron);margin-top:4px;word-break:break-word}
-.consist-pair{display:grid;gap:8px}
-.consist-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.consist-row > span{font-size:13px;color:var(--iron);width:62px}
+/* Stamformasi teks */
+.sf{display:inline-block;font-weight:800;letter-spacing:.01em;padding:3px 9px 2px;border-radius:var(--r-s);background:var(--sleeper);word-break:break-word}
+.sf.changed{background:var(--caution-bg);color:#6b4b00}
+.sf.before{background:transparent;color:var(--iron);text-decoration:line-through;text-decoration-thickness:1.5px;padding-left:0}
+.sf-change{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;align-items:center}
+.leg-sf{margin-top:4px}
+
+/* Portal 3D */
+.depot{position:relative;user-select:none;-webkit-user-select:none;border-radius:var(--r-m);overflow:hidden;background:#16201e;margin:0 calc(var(--pad) * -0.5) 34px;height:min(62vh,560px);min-height:360px;isolation:isolate}
+.depot[hidden]{display:none}
+.depot-stage{position:absolute;inset:0}
+.depot-stage canvas{display:block;width:100%!important;height:100%!important;touch-action:none;cursor:grab}
+.depot-stage canvas:active{cursor:grabbing}
+.depot-labels{position:absolute!important;inset:0;pointer-events:none;z-index:1}
+.depot-label{pointer-events:auto;border:0;border-radius:999px;padding:3px 9px 2px;font:800 12px/1.2 var(--font);background:rgba(247,248,244,.92);color:var(--ink);white-space:nowrap;cursor:pointer}
+.depot-label.changed{background:var(--caution);color:var(--ink)}
+.depot-label.batal{background:var(--stop);color:#fff}
+.depot-label.off{background:rgba(154,165,159,.55);color:#e9ece6}
+.depot-label.is-selected{outline:2px solid #fff;outline-offset:2px}
+.depot-sign{font:800 13px var(--font);color:#b9c4bf;letter-spacing:.02em;white-space:nowrap}
+.depot-hud{z-index:2;position:absolute;left:0;right:0;top:0;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:14px 16px;pointer-events:none}
+.depot-hud > *{pointer-events:auto}
+.depot-hint{margin:0;color:#b9c4bf;font-size:14px;max-width:44ch}
+.depot-info{z-index:3;user-select:text;-webkit-user-select:text;position:absolute;left:14px;bottom:14px;width:min(380px,calc(100% - 28px));max-height:calc(100% - 80px);overflow:auto;background:var(--paper);border-radius:var(--r-m);padding:16px 18px;display:grid;gap:14px;box-shadow:0 18px 40px rgba(0,0,0,.35)}
+.depot-info[hidden]{display:none}
+.info-leg + .info-leg{border-top:2px dashed var(--sleeper);padding-top:12px}
+.info-close{position:absolute;top:8px;right:10px;border:0;background:none;font-size:24px;line-height:1;color:var(--iron)}
 
 /* Daftar pasangan */
 .list-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
@@ -128,7 +140,7 @@ h1,h2,h3{line-height:1.15;margin:0}
 .ka{font-weight:900;font-size:24px;letter-spacing:-.02em}
 .leg-name{font-weight:700}
 .leg-route{color:var(--iron);font-size:14px;margin-bottom:10px}
-.leg.off .ka,.leg.off .leg-name,.leg.off .consist{opacity:.45}
+.leg.off .ka,.leg.off .leg-name,.leg.off .leg-sf{opacity:.45}
 .signal{white-space:nowrap;display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:800;padding:2px 9px 1px;border-radius:999px;background:var(--go-bg);color:var(--go)}
 .signal::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
 .signal.batal{background:var(--stop-bg);color:var(--stop)}
@@ -146,11 +158,6 @@ h1,h2,h3{line-height:1.15;margin:0}
 .src{display:inline-block;font-weight:800;margin-right:6px}
 .empty{color:var(--iron);padding:28px 8px;text-align:center}
 .loading{color:var(--iron);padding:28px 8px}
-.legend{margin-top:26px;color:var(--iron);font-size:14px}
-.legend summary{cursor:pointer;font-weight:700}
-.legend-grid{display:flex;flex-wrap:wrap;gap:10px 22px;margin-top:10px}
-.legend-grid span{display:inline-flex;align-items:center;gap:8px}
-
 /* Kepala view lain */
 .viewhead{display:flex;justify-content:space-between;align-items:flex-end;gap:18px;flex-wrap:wrap;margin-bottom:22px}
 .viewhead h1{font-size:clamp(28px,5vw,40px);font-weight:900;letter-spacing:-.025em}
@@ -206,12 +213,6 @@ dialog::backdrop{background:rgba(27,36,34,.55)}
 .dialog-actions{display:flex;justify-content:flex-end;gap:10px}
 .foot{text-align:center;color:var(--iron);font-size:13px;padding:0 var(--pad) 40px}
 
-/* Satu momen gerak: rangkaian berubah "masuk" saat halaman dimuat */
-@media (prefers-reduced-motion:no-preference){
-  .changes .consist:not(.before) .car{animation:roll .5s cubic-bezier(.2,.7,.2,1) backwards;animation-delay:calc(var(--i,0) * 35ms)}
-  @keyframes roll{from{transform:translateX(-14px);opacity:0}}
-}
-
 @media (max-width:760px){
   .tabs{position:fixed;top:auto;bottom:0;left:0;right:0;justify-content:space-around;padding:0 0 env(safe-area-inset-bottom);border-top:1px solid var(--rule);border-bottom:0}
   .tabs button{flex-direction:column;gap:3px;font-size:12px;padding:9px 4px 8px;border-bottom:0;border-top:3px solid transparent}
@@ -228,4 +229,8 @@ dialog::backdrop{background:rgba(27,36,34,.55)}
   .split,.form-grid{grid-template-columns:1fr}
   .form-grid .wide{grid-column:auto}
   .seg{width:100%;overflow-x:auto}
+  .depot{height:58vh;min-height:340px;margin-left:calc(var(--pad) * -1);margin-right:calc(var(--pad) * -1);border-radius:0}
+  .depot-hint{font-size:13px}
+  .depot-label.minor:not(.is-selected){display:none}
+  .depot-info{left:10px;right:10px;width:auto;bottom:10px;max-height:62%}
 }

@@ -47,9 +47,9 @@ export function operationSummary(operations = []) {
   return operations.map((op) => {
     if (op.action === "REMOVE") return `Lepas ${op.raw}`;
     if (op.action === "ADD") return `Tambah ${op.raw}`;
-    if (op.action === "CANCEL") return op.raw || "Batal";
+    if (op.action === "CANCEL") return null;
     return op.raw || op.action;
-  });
+  }).filter(Boolean);
 }
 
 function sourceBuckets(sources) {
