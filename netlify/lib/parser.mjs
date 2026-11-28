@@ -263,6 +263,103 @@ function makeRule({ clauseLetter, daop, block, dateSpec, kaNo, trainName, route,
   };
 }
 
+/* ---------- Format "daftar KA" (mis. JOP/163) ----------
+   2. ...
+      a. pengaturan ka borobudur
+         a.1 kamis 17 desember s/d kamis 31 desember 2026 BERJALAN
+             - ka tujuh lima fakultatif (ka 75f) borobudur lintas lpn-gmr
+         a.2 kamis 17 desember menghadap jumat 18 desember s/d
+             kamis 31 desember menghadap jumat 1 januari 2027 BERJALAN
+             - ka tujuh enam fakultatif (ka 76f) borobudur lintas gmr-lpn
+   3. pengaturan rangkaian:
+      a. ka 75f/76f/77f/78f : 4K1NG - 4K3SS - 1M1 - 1P
+   "X menghadap Y" = satu perjalanan malam; tanggal keberangkatan = X. */
+const MONTH_RE = "januari|februari|maret|april|mei|juni|juli|agustus|september|oktober|november|desember";
+
+function dateTokens(text, fallbackYear) {
+  const toks = [...String(text).matchAll(new RegExp(`(\\d{1,2})\\s+(${MONTH_RE})(?:\\s+(20\\d{2}))?`, "gi"))]
+    .map((m) => ({ d: Number(m[1]), m: monthNo(m[2]), y: m[3] ? Number(m[3]) : null, index: m.index, end: m.index + m[0].length }));
+  // Lengkapi tahun yang tidak ditulis dari tanggal sesudahnya (31 desember … 1 januari 2027 → 2026).
+  let next = null;
+  for (let i = toks.length - 1; i >= 0; i--) {
+    if (toks[i].y) { next = toks[i]; continue; }
+    toks[i].y = next ? (toks[i].m > next.m ? next.y - 1 : next.y) : fallbackYear;
+    next = toks[i];
+  }
+  return toks.map((t) => ({ ...t, iso: isoDate(t.y, t.m, t.d) }));
+}
+
+export function parseTravelDates(text, fallbackYear) {
+  const src = String(text || "").replace(/\s+/g, " ");
+  const toks = dateTokens(src, fallbackYear);
+  if (!toks.length) return null;
+  // Buang tanggal kedua dari setiap pasangan "X menghadap Y".
+  const departures = toks.filter((t, i) => !(i > 0 && /\bmenghadap\s*(?:senin|selasa|rabu|kamis|jumat|jum'at|sabtu|minggu)?\s*$/i.test(src.slice(toks[i - 1].end, t.index))));
+  const isRange = /\bs\.?\s*\/?\s*d\b|\bsampai\b|\bhingga\b/i.test(src);
+  if (isRange && departures.length >= 2) {
+    return { mode: "DATE_RANGE", start: departures[0].iso, end: departures[departures.length - 1].iso, explicitDates: [] };
+  }
+  if (departures.length > 1) return { mode: "EXPLICIT_DATES", start: departures[0].iso, end: departures[departures.length - 1].iso, explicitDates: departures.map((t) => t.iso) };
+  if (/\bmulai\b/i.test(src)) return { mode: "OPEN_ENDED", start: departures[0].iso, end: null, explicitDates: [] };
+  return { mode: "SINGLE_DATE", start: departures[0].iso, end: departures[0].iso, explicitDates: [departures[0].iso] };
+}
+
+/** Bagian "pengaturan rangkaian": nomor KA → stamformasi. */
+export function parseFormationTable(body) {
+  const map = new Map();
+  const sec = String(body).match(/\n\s*\d+\.\s*pengaturan\s+(?:rangkaian|stamformasi|sf)\b[^\n]*\n([\s\S]*?)(?=\n\s*\d+\.\s|$)/i);
+  if (!sec) return map;
+  for (const line of sec[1].split("\n")) {
+    const m = line.match(/^\s*(?:[a-z](?:\.\d+)?\.\s*)?((?:ka|plb)\b[^:]+):\s*(.+)$/i);
+    if (!m) continue;
+    const sf = cleanFormation(m[2].replace(/\(\d+\)/g, "").replace(/\s+/g, " "));
+    for (const n of m[1].replace(/\b(?:ka|plb)\b/gi, " ").matchAll(/\b(R?\d+[A-Za-z]?)\b/gi)) map.set(kaKey(n[1]), sf.replace(/\s+/g, ""));
+  }
+  return map;
+}
+
+export function parseListStyle(body, fallbackYear) {
+  const formations = parseFormationTable(body);
+  const main = String(body).split(/\n\s*\d+\.\s*pengaturan\s+(?:rangkaian|stamformasi|sf)\b/i)[0];
+  const lines = main.split("\n");
+  const rules = [];
+  let clause = null;
+  let dateBuf = "";
+  let dateSpec = null;
+  let status = null;
+  for (const raw of lines) {
+    const line = raw.replace(/\*/g, "").trim();
+    if (!line) continue;
+    const kaLine = line.match(/^[-•]\s*(.*)$/);
+    if (kaLine) {
+      if (dateBuf) { dateSpec = parseTravelDates(dateBuf, fallbackYear); dateBuf = ""; }
+      const body2 = kaLine[1];
+      const num = body2.match(/\(\s*(?:ka|plb)\s+(R?\d+[A-Za-z]?)\s*\)/i) || body2.match(/\b(?:ka|plb)\s+(R?\d+[A-Za-z]?)\b/i);
+      if (!num || !dateSpec) continue;
+      const kaNo = normalizeKa(num[1]);
+      const after = body2.slice(body2.indexOf(num[0]) + num[0].length);
+      const name = after.replace(/\b(?:lintas|relasi)\b.*$/i, "").trim() || null;
+      const route = after.match(/\b(?:lintas|relasi)\s+([a-z0-9-]+)/i)?.[1]?.toUpperCase() || null;
+      const sfAfter = formations.get(kaKey(kaNo)) || null;
+      const additional = /\btambahan\b/i.test(body2) || /^plb$/i.test(num[0].match(/(ka|plb)/i)?.[1] || "");
+      rules.push(makeRule({
+        clauseLetter: clause || "?", daop: "1", block: `${clause ? clause + " " : ""}${line}`, dateSpec, kaNo, trainName: name, route,
+        sfBefore: null, sfAfter, operations: [], statusAction: status, inheritFromKa: null, additional, daoEvidence: false,
+      }));
+      continue;
+    }
+    const head = line.match(/^([a-z])(?:\.(\d+))?\.?\s+(.*)$/i);
+    const text = head ? head[3] : line;
+    if (head) clause = head[2] ? `${head[1]}.${head[2]}` : head[1];
+    if (new RegExp(`\\d{1,2}\\s+(?:${MONTH_RE})`, "i").test(text) || /^(?:senin|selasa|rabu|kamis|jumat|sabtu|minggu)\b/i.test(text) || (dateBuf && /menghadap|s\/d|desember|januari/i.test(text))) {
+      if (!dateBuf || head) { dateBuf = ""; dateSpec = null; }
+      dateBuf += ` ${text}`;
+      status = /\b(?:dibatalkan|batal|tidak\s+berjalan|tidak\s+dijalankan)\b/i.test(dateBuf) ? "BATAL" : /\b(?:berjalan|dijalankan|jalan)\b/i.test(dateBuf) ? "JALAN" : null;
+    }
+  }
+  return rules;
+}
+
 export function parseDocumentText(input) {
   const text = String(input || "").replace(/\r\n/g, "\n");
   const headerMatch = text.match(/\b(OMR|JOP|WAM|PO)\s*\/\s*([0-9A-Za-z.-]+)\b/i);
@@ -273,6 +370,12 @@ export function parseDocumentText(input) {
   const body = instructionBody(text);
   let blocks = splitDaopManagerBlocks(body);
 
+  if (!blocks.length) {
+    // Format daftar KA per sub-butir (tanpa butir "manager operasi daop").
+    const headerYear = issuedAt ? Number(issuedAt.slice(0, 4)) : new Date().getFullYear();
+    const listRules = parseListStyle(body, headerYear);
+    if (listRules.length) return { docType, docNumber, issuedAt, references, rules: listRules };
+  }
   if (!blocks.length && /daop\s*1\s*(?:jak|jakarta)?/i.test(text)) {
     blocks = [{ clauseLetter: "?", daop: "1", block: body }];
   }
@@ -367,6 +470,12 @@ export function classifyRuleForDao(rule, masterRows = []) {
     return { ...rule, scope: "ACTIVE_DAO_RULE", targetKind: "MASTER_DAO", masterTrainId: master.id, masterDirection: master.direction || null, ignoredReason: null };
   }
 
+  if (rule.isAdditionalTrain && rule.route && !/^(?:GMR|JAKK|JAKARTAKOTA)\b/i.test(String(rule.route).replace(/\s+/g, ""))) {
+    return {
+      ...rule, scope: "IGNORED_NON_DAO", targetKind: "ADDITIONAL_NOT_FROM_GMR", masterTrainId: null,
+      ignoredReason: "KA tambahan ini tidak berangkat dari GMR/Jakarta Kota, jadi bukan rangkaian stabling DAO.",
+    };
+  }
   if (rule.isAdditionalTrain) {
     if (rule.daoEvidence) {
       return { ...rule, scope: "ADDITIONAL_DAO_RULE", targetKind: "ADDITIONAL_TRAIN", masterTrainId: null, ignoredReason: null };

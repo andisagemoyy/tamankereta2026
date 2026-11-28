@@ -304,3 +304,34 @@ test("Dokumen PO dikenali", () => {
   assert.equal(parsed.rules[0].kaNo, "R54");
   assert.equal(parsed.rules[0].statusAction, "BATAL");
 });
+
+test("JOP/163 (format daftar KA): menghadap, s/d, pengaturan rangkaian, filter DAO & KA tambahan", async () => {
+  const { MASTER_TRAINS, ARRIVAL_TRAINS } = await import("../netlify/lib/master.mjs");
+  const all = [...MASTER_TRAINS, ...ARRIVAL_TRAINS];
+  const text = await readFile(new URL("../samples/JOP_163_KA_FAKULTATIF_DES2026.txt", import.meta.url), "utf8");
+  const parsed = parseDocumentText(text);
+  assert.equal(parsed.docType, "JOP");
+  assert.equal(parsed.docNumber, "163");
+  const by = Object.fromEntries(parsed.rules.map((r) => [r.kaNo, { ...r, scope: classifyRuleForDao(r, all).scope }]));
+  assert.deepEqual([by["76F"].effectiveStart, by["76F"].effectiveEnd, by["76F"].statusAction, by["76F"].sfAfter, by["76F"].scope],
+    ["2026-12-17", "2026-12-31", "JALAN", "4K1NG-4K3SS-1M1-1P", "ACTIVE_DAO_RULE"], "17 menghadap 18 s/d 31 menghadap 1 Jan → berangkat 17–31 Des");
+  assert.deepEqual([by["80F"].effectiveStart, by["80F"].effectiveEnd, by["80F"].sfAfter, by["80F"].scope],
+    ["2026-12-17", "2026-12-31", "2K1SSNG-6K3SSNG-1M1SSNG-1PSSNG", "ACTIVE_DAO_RULE"]);
+  assert.equal(by["75F"].scope, "IGNORED_ARRIVAL");
+  assert.equal(by["79F"].scope, "IGNORED_ARRIVAL");
+  assert.equal(by["77F"].scope, "IGNORED_NON_DAO");
+  assert.equal(by["142F"].scope, "IGNORED_NON_DAO");
+  assert.equal(by["7002"].scope, "REVIEW_ADDITIONAL_DAO", "KA tambahan berangkat GMR perlu konfirmasi admin");
+  assert.equal(by["7001"].scope, "IGNORED_NON_DAO", "KA tambahan menuju GMR bukan KA berangkat");
+  assert.equal(by["7007"].scope, "IGNORED_NON_DAO");
+  assert.equal(parsed.rules.filter((r) => classifyRuleForDao(r, all).scope === "ACTIVE_DAO_RULE").length, 2);
+});
+
+test("parseTravelDates: menghadap, tahun di akhir, nama hari", async () => {
+  const { parseTravelDates } = await import("../netlify/lib/parser.mjs");
+  assert.deepEqual(parseTravelDates("kamis 17 desember menghadap jumat 18 desember s/d kamis 31 desember menghadap jumat 1 januari 2027 BERJALAN", 2026),
+    { mode: "DATE_RANGE", start: "2026-12-17", end: "2026-12-31", explicitDates: [] });
+  assert.deepEqual(parseTravelDates("kamis 17 desember s/d kamis 31 desember 2026 BERJALAN", 2026),
+    { mode: "DATE_RANGE", start: "2026-12-17", end: "2026-12-31", explicitDates: [] });
+  assert.equal(parseTravelDates("sabtu 2 januari 2027", 2026).start, "2027-01-02");
+});

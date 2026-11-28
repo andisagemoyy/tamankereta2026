@@ -90,7 +90,8 @@ export function addParsedDocument(state, { text, filename = null, blobKey = null
   const rules = classified.map((r) => ({
     id: nextId(state, "rule"), document_id: document.id, clause: r.clause, scope: r.scope, daop_owner: r.daopOwner,
     validity_mode: r.validityMode, effective_start: r.effectiveStart, effective_end: r.effectiveEnd,
-    explicit_dates_json: r.explicitDates || [], ka_no: r.kaNo, train_name: r.trainName, route: r.route,
+    explicit_dates_json: r.explicitDates || [], ka_no: (r.scope === "ACTIVE_DAO_RULE" && findMasterTrain(r.kaNo)?.ka_no) || r.kaNo,
+    train_name: (r.scope === "ACTIVE_DAO_RULE" && findMasterTrain(r.kaNo)?.name) || r.trainName, route: r.route,
     sf_before: r.sfBefore, sf_after: r.sfAfter, operations_json: r.operations || [], status_action: r.statusAction,
     inherit_from_ka: r.inheritFromKa, notes: r.notes, confidence: Number(r.confidence), target_kind: r.targetKind,
     ignored_reason: r.ignoredReason, approved: false, materialized: false, created_at: created,

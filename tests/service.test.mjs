@@ -219,3 +219,24 @@ test("data lama: rule tersimpan untuk KA datang tidak berpengaruh dan KA datang 
 });
 
 
+
+test("upload JOP/163 → terapkan: R76F & R80F jalan 17–31 Des dengan SF baru", async () => {
+  const s = emptyState();
+  const text = await readFile(new URL("../samples/JOP_163_KA_FAKULTATIF_DES2026.txt", import.meta.url), "utf8");
+  const r = addParsedDocument(s, { text });
+  assert.equal(r.counts.activeDao, 2);
+  assert.equal(r.counts.additionalReview, 3);
+  const a = approveDocument(s, r.document.id);
+  assert.deepEqual(a.notice.items.map((i) => `${i.ka} ${i.period}: ${i.text}`), [
+    "R76F 17 Des 2026 s.d. 31 Des 2026: dijalankan, SF menjadi 4K1NG-4K3SS-1M1-1P",
+    "R80F 17 Des 2026 s.d. 31 Des 2026: dijalankan, SF menjadi 2K1SSNG-6K3SSNG-1M1SSNG-1PSSNG",
+  ]);
+  const d = (date, ka) => buildDay(s, date).find((t) => t.kaNo === ka);
+  assert.equal(d("2026-12-16", "R76F").status, "TIDAK_JALAN");
+  assert.equal(d("2026-12-17", "R76F").status, "JALAN");
+  assert.equal(d("2026-12-17", "R76F").plannedFormation, "4K1NG-4K3SS-1M1-1P");
+  assert.equal(d("2026-12-31", "R80F").status, "JALAN");
+  assert.equal(d("2027-01-01", "R80F").status, "TIDAK_JALAN");
+  assert.equal(d("2026-12-20", "R64F").status, "TIDAK_JALAN", "Purwojaya tidak disebut");
+  assert.equal(buildDay(s, "2026-12-20").filter((t) => t.isAdditional).length, 0, "KA tambahan belum dikonfirmasi admin");
+});

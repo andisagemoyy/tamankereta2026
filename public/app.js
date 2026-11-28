@@ -262,14 +262,14 @@ function renderReview(payload) {
       <span>${nUse} instruksi untuk KA stabling DAO, ${nSkip} diabaikan</span>
       <span>${applied ? "Status: sudah diterapkan" : "Status: belum diterapkan"}</span></div>
     <p class="hint">Tanggal terbit adalah tanggal dokumen dikeluarkan. Yang menentukan kapan perubahan berlaku adalah <b>tanggal berlaku</b> di setiap instruksi. Periksa dan koreksi sebelum menekan Terapkan.</p>
-    ${rules.map((r) => `<div class="rule${used(r) ? "" : " skip"}">
+    ${[...rules.filter(used), ...rules.filter((r) => !used(r))].map((r, i, arr) => `${!used(r) && (i === 0 || used(arr[i - 1])) ? `<details class="skipped"><summary>${arr.filter((x) => !used(x)).length} KA lain diabaikan (bukan KA stabling DAO, KA datang, atau DAOP lain)</summary>` : ""}<div class="rule${used(r) ? "" : " skip"}">
         <div class="rule-head"><span><span class="ka">${esc(r.ka_no || "KA ?")}</span> <span style="text-transform:capitalize">${esc(r.train_name || "")}</span></span><span class="${used(r) ? "signal ubah" : "signal off"}">${esc(scopeText[r.scope] || r.scope)}</span></div>
         <div class="berlaku${r.validity_mode === "UNKNOWN" || !r.effective_start ? " warn" : ""}">Berlaku: <b>${r.effective_start ? period(r) : "tanggal tidak terbaca"}</b>${r.dates_corrected ? ' <span class="muted">(dikoreksi admin)</span>' : ""}<span class="muted">, butir ${esc(r.clause || "—")}, DAOP ${esc(r.daop_owner || "?")}${r.status_action ? `, KA ${r.status_action === "BATAL" ? "dibatalkan" : "dijalankan"}` : ""}</span></div>
         ${used(r) && !applied ? dateEditor(r) : ""}
         ${used(r) && r.sf_after ? `<div style="margin-top:10px">${sfChange(r.sf_before, r.sf_after)}</div>` : ""}
         ${used(r) && Array.isArray(r.operations_json) && r.operations_json.length ? `<ul>${r.operations_json.map((op) => `<li>${op.action === "ADD" ? "Tambah" : op.action === "REMOVE" ? "Lepas" : "Batal"} ${esc(op.raw)}</li>`).join("")}</ul>` : ""}
         ${r.scope === "REVIEW_ADDITIONAL_DAO" && !applied ? `<label class="confirm"><input type="checkbox" class="promote-additional" value="${r.id}" /> KA tambahan ini memang stabling DAO</label>` : ""}
-      </div>`).join("")}
+      </div>${!used(r) && i === arr.length - 1 ? "</details>" : ""}`).join("")}
     <div class="approve">${applied
       ? `<span class="muted">Salah tanggal atau salah baca? Batalkan penerapan, koreksi, lalu terapkan ulang.</span><button id="revokeDoc" class="btn-ghost dark" type="button">Batalkan penerapan</button>`
       : `<span class="muted">Hanya instruksi untuk KA stabling DAO yang diterapkan.</span><button id="approveDoc" class="btn" type="button">Terapkan</button>`}</div>`;
