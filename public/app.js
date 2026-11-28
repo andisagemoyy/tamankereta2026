@@ -1,6 +1,8 @@
 const $ = (q) => document.querySelector(q);
 const $$ = (q) => [...document.querySelectorAll(q)];
-const state = { adminKey: sessionStorage.getItem("tkjk_admin_key") || "", lastReview: null };
+const state = { adminKey: sessionStorage.getItem("tkjk_admin_key") || "", lastReview: null, dayFilter: "ALL", dayData: null };
+const statusLabel = (s) => String(s || "").replace(/_/g, " ");
+const dirBadge = (d) => d === "DATANG" ? '<span class="badge datang">DATANG</span>' : d === "BERANGKAT" ? '<span class="badge berangkat">BERANGKAT</span>' : '<span class="badge mod">TAMBAHAN</span>';
 
 const api = async (path, options = {}) => {
   const headers = new Headers(options.headers || {});
@@ -52,36 +54,49 @@ async function loadDay() {
   $("#dayHuman").textContent = `Program ${human}`;
   try {
     const d = await api(`/api/day?date=${encodeURIComponent(date)}`);
+    state.dayData = d;
+    const ts = d.trains;
     $("#summaryCards").innerHTML = [
-      ["Total DAO", d.summary.total], ["Jalan", d.summary.jalan], ["Batal", d.summary.batal], ["Perubahan", d.summary.modified]
+      ["Total KA", ts.length], ["Jalan", ts.filter(t => t.status === "JALAN").length], ["Batal", ts.filter(t => t.status === "BATAL").length],
+      ["Fakultatif tdk jalan", ts.filter(t => t.status === "TIDAK_JALAN").length], ["Perubahan", ts.filter(t => t.modified).length]
     ].map(([label,val]) => `<div class="card"><div class="metric">${val}</div><div class="label">${label}</div></div>`).join("");
-    const master = d.trains.filter(t => !t.isAdditional);
-    const byStation = {};
-    for (const t of master) (byStation[t.station] ||= []).push(t);
-    const stations = Object.keys(byStation).sort((a,b) => byStation[b].length - byStation[a].length);
-    $("#stationNote").innerHTML = stations.length > 1
-      ? `Mayoritas berangkat <b>${escapeHtml(stations[0])}</b>; lainnya: ${stations.slice(1).map(st => `<b>${escapeHtml(st)}</b> (${byStation[st].map(t => escapeHtml(`KA ${t.kaDeparture} ${t.name}`)).join(", ")})`).join("; ")}.`
-      : stations.length ? `Seluruh master berangkat <b>${escapeHtml(stations[0])}</b>.` : "";
-    $("#dayTable").innerHTML = `<table><thead><tr><th>KA Datang</th><th>KA Berangkat</th><th>Nama / Relasi</th><th>Stasiun</th><th>Status</th><th>SF Asli</th><th>Realisasi Berlaku</th><th>SF Berlaku / Rencana</th><th>Realisasi Harian</th><th>OMR</th><th>JOP</th><th>WAM</th><th>Keterangan</th></tr></thead><tbody>${d.trains.map(t => `
-      <tr>
-        <td><b>${escapeHtml(t.kaArrival)}</b></td><td><b>${escapeHtml(t.kaDeparture)}</b>${t.isAdditional ? '<div><span class="badge mod">TAMBAHAN</span></div>' : ''}</td>
-        <td><b>${escapeHtml(t.name)}</b><div class="tiny">${escapeHtml(t.route || "")}</div>${t.arrivalName && t.arrivalName !== t.name ? `<div class="tiny">Datang: ${escapeHtml(t.arrivalName)}</div>` : ""}</td>
-        <td>${escapeHtml(t.station)} <div class="tiny">Stabling ${escapeHtml(t.stabling)}</div></td>
-        <td><span class="badge ${String(t.status).toLowerCase()}">${escapeHtml(t.status)}</span>${t.modified ? ' <span class="badge mod">MODIFIKASI</span>' : ''}</td>
-        <td class="mono">${escapeHtml(t.originalFormation)}${t.arrivalFormation && t.arrivalFormation !== t.originalFormation ? `<div class="tiny">SF datang: ${escapeHtml(t.arrivalFormation)}</div>` : ""}</td>
-        <td>${t.realization && t.realization.persistent ? `<span class="badge berlaku">BERLAKU</span><div class="mono tiny">${escapeHtml(t.realization.formation || "—")}</div><div class="tiny">${escapeHtml(t.realization.source || "")}${t.realization.validFrom ? ` · mulai ${formatDateId(t.realization.validFrom)}` : ''}</div>` : `<div class="mono tiny">${escapeHtml(t.persistentFormation || t.originalFormation || "—")}</div>`}</td>
-        <td class="mono ${t.modified ? 'formation-changed':''}">${escapeHtml(t.plannedFormation)}</td>
-        <td>${t.realization && !t.realization.persistent ? `<span class="badge ${String(t.realization.status).toLowerCase()}">${escapeHtml(t.realization.status)}</span><div class="mono tiny">${escapeHtml(t.realization.formation || "—")}</div><div class="tiny">${escapeHtml(t.realization.source || "")}</div>` : '<span class="tiny">Belum ada input harian</span>'}</td>
-        <td><div class="source-list">${t.omrSources?.length ? t.omrSources.map(x => `<span class="badge daop1">${escapeHtml(x)}</span>`).join("") : '<span class="tiny">—</span>'}</div></td>
-        <td><div class="source-list">${t.jopSources?.length ? t.jopSources.map(x => `<span class="badge daop1">${escapeHtml(x)}</span>`).join("") : '<span class="tiny">—</span>'}</div></td>
-        <td><div class="source-list">${t.wamSources?.length ? t.wamSources.map(x => `<span class="badge mod">${escapeHtml(x)}</span>`).join("") : '<span class="tiny">—</span>'}</div></td>
-        <td><div>${escapeHtml(t.keterangan || "Normal / master")}</div>${t.realization?.notes ? `<div class="tiny">Realisasi: ${escapeHtml(t.realization.notes)}</div>` : ""}</td>
-      </tr>`).join("")}</tbody></table>`;
+    const stations = [...new Set(ts.filter(t => t.direction === "BERANGKAT").map(t => t.station))];
+    $("#stationNote").innerHTML = stations.length ? `KA berangkat dari <b>${stations.map(escapeHtml).join(", ")}</b>.` : "";
+    renderDayTable();
   } catch (e) {
     $("#summaryCards").innerHTML = "";
     $("#dayTable").innerHTML = `<div class="message err">${escapeHtml(e.message)}</div>`;
   } finally { $("#dayLoading").style.display = "none"; }
 }
+
+function renderDayTable() {
+  const d = state.dayData;
+  if (!d) return;
+  const f = state.dayFilter;
+  const rows = d.trains.filter(t => f === "ALL" || (f === "FAKULTATIF" ? t.fakultatif : f === "CHANGED" ? t.modified || (t.fakultatif && t.status === "JALAN") : t.direction === f));
+  const src = (list, cls) => list?.length ? list.map(x => `<span class="badge ${cls}">${escapeHtml(x)}</span>`).join("") : '<span class="tiny">—</span>';
+  $("#dayTable").innerHTML = rows.length ? `<table><thead><tr><th>KA</th><th>Arah</th><th>Nama / Relasi</th><th>Status</th><th>SF Asli</th><th>Realisasi Berlaku</th><th>SF Berlaku / Rencana</th><th>Realisasi Harian</th><th>OMR</th><th>JOP</th><th>WAM / PO</th><th>Keterangan</th></tr></thead><tbody>${rows.map(t => `
+      <tr class="${t.status === "TIDAK_JALAN" ? "row-off" : ""}">
+        <td><b>${escapeHtml(t.kaNo)}</b>${t.fakultatif ? '<div><span class="badge fakultatif">FAKULTATIF</span></div>' : ''}</td>
+        <td>${dirBadge(t.direction)}${t.pairKa ? `<div class="tiny">pasangan ${escapeHtml(t.pairKa)}</div>` : ""}</td>
+        <td><b>${escapeHtml(t.name)}</b><div class="tiny">${escapeHtml(t.route || "")}</div></td>
+        <td><span class="badge ${String(t.status).toLowerCase()}">${escapeHtml(statusLabel(t.status))}</span>${t.modified ? ' <span class="badge mod">MODIFIKASI</span>' : ''}</td>
+        <td class="mono">${escapeHtml(t.originalFormation)}</td>
+        <td>${t.realization && t.realization.persistent ? `<span class="badge berlaku">BERLAKU</span><div class="mono tiny">${escapeHtml(t.realization.formation || "—")}</div><div class="tiny">${escapeHtml(t.realization.source || "")}${t.realization.validFrom ? ` · mulai ${formatDateId(t.realization.validFrom)}` : ''}</div>` : `<div class="mono tiny">${escapeHtml(t.persistentFormation || t.originalFormation || "—")}</div>`}</td>
+        <td class="mono ${t.modified ? 'formation-changed':''}">${t.status === "TIDAK_JALAN" ? '<span class="tiny">—</span>' : escapeHtml(t.plannedFormation)}</td>
+        <td>${t.realization && !t.realization.persistent ? `<span class="badge ${String(t.realization.status).toLowerCase()}">${escapeHtml(t.realization.status)}</span><div class="mono tiny">${escapeHtml(t.realization.formation || "—")}</div><div class="tiny">${escapeHtml(t.realization.source || "")}</div>` : '<span class="tiny">Belum ada input harian</span>'}</td>
+        <td><div class="source-list">${src(t.omrSources, "daop1")}</div></td>
+        <td><div class="source-list">${src(t.jopSources, "daop1")}</div></td>
+        <td><div class="source-list">${src([...(t.wamSources || []), ...(t.poSources || [])], "mod")}</div></td>
+        <td><div>${escapeHtml(t.keterangan || "Normal / master")}</div>${t.realization?.notes ? `<div class="tiny">Realisasi: ${escapeHtml(t.realization.notes)}</div>` : ""}</td>
+      </tr>`).join("")}</tbody></table>` : '<div class="empty">Tidak ada KA untuk filter ini.</div>';
+}
+
+$$("#dayFilter button").forEach(b => b.addEventListener("click", () => {
+  state.dayFilter = b.dataset.f;
+  $$("#dayFilter button").forEach(x => x.classList.toggle("active", x === b));
+  renderDayTable();
+}));
 
 async function loadCalendar() {
   const from = $("#calendarStart").value;
@@ -97,7 +112,7 @@ async function loadCalendar() {
       const dateNum = new Intl.DateTimeFormat("id-ID", { day:"numeric", month:"short", timeZone:"Asia/Jakarta" }).format(dt);
       const highlights = (x.changes || []).slice(0, 3).map(c => `
         <div class="cal-change-line">
-          <b>${escapeHtml(c.ka)}</b> ${escapeHtml(c.name || "")}
+          <b>${escapeHtml(c.ka)}</b> <span class="tiny">${c.direction === "DATANG" ? "dtg" : c.direction === "BERANGKAT" ? "brk" : "tmb"}</span> ${escapeHtml(c.name || "")}
           <span class="mono">${escapeHtml(c.formation || "—")}</span>
           <span class="tiny">${escapeHtml((c.sources || []).join(", ") || c.keterangan || "")}</span>
         </div>`).join("");
@@ -107,6 +122,7 @@ async function loadCalendar() {
         <div class="cal-stats">
           <span>Jalan <b>${x.jalan}</b></span>
           <span>Batal <b>${x.batal}</b></span>
+          <span>Fakultatif jalan <b>${x.fakultatifJalan}</b></span>
           <span>SF berlaku <b>${x.persistentModified}</b></span>
           <span>Rule tanggal ini <b>${x.temporaryModified}</b></span>
           <span>Tambahan <b>${x.additional}</b></span>
@@ -117,14 +133,15 @@ async function loadCalendar() {
 
     const rows = d.calendar.flatMap(day => (day.changes || []).map(c => ({date:day.date, ...c})));
     if (table) {
-      table.innerHTML = rows.length ? `<table><thead><tr><th>Tanggal</th><th>KA</th><th>Nama / Relasi</th><th>Status</th><th>SF Berlaku</th><th>Sumber</th><th>Jenis</th></tr></thead><tbody>${rows.map(r => `<tr>
+      table.innerHTML = rows.length ? `<table><thead><tr><th>Tanggal</th><th>KA</th><th>Arah</th><th>Nama / Relasi</th><th>Status</th><th>SF Berlaku</th><th>Sumber</th><th>Jenis</th></tr></thead><tbody>${rows.map(r => `<tr>
         <td><b>${formatDateId(r.date)}</b></td>
-        <td><b>${escapeHtml(r.ka)}</b></td>
+        <td><b>${escapeHtml(r.ka)}</b>${r.fakultatif ? ' <span class="badge fakultatif">F</span>' : ''}</td>
+        <td>${dirBadge(r.direction)}</td>
         <td>${escapeHtml(r.name || "—")}<div class="tiny">${escapeHtml(r.route || "")}</div></td>
-        <td><span class="badge ${String(r.status || 'JALAN').toLowerCase()}">${escapeHtml(r.status || "JALAN")}</span></td>
+        <td><span class="badge ${String(r.status || 'JALAN').toLowerCase()}">${escapeHtml(statusLabel(r.status || "JALAN"))}</span></td>
         <td class="mono formation-changed">${escapeHtml(r.formation || "—")}</td>
         <td>${(r.sources || []).map(x=>`<span class="badge daop1">${escapeHtml(x)}</span>`).join(" ") || "—"}</td>
-        <td>${r.isAdditional ? '<span class="badge mod">KA TAMBAHAN</span>' : r.temporary ? '<span class="badge mod">RULE TANGGAL</span>' : '<span class="badge berlaku">MULAI BERLAKU</span>'}</td>
+        <td>${r.isAdditional ? '<span class="badge mod">KA TAMBAHAN</span>' : r.fakultatif && r.status === "JALAN" ? '<span class="badge fakultatif">FAKULTATIF JALAN</span>' : r.temporary ? '<span class="badge mod">RULE TANGGAL</span>' : '<span class="badge berlaku">MULAI BERLAKU</span>'}</td>
       </tr>`).join("")}</tbody></table>` : '<div class="empty">Tidak ada rule temporer / awal perubahan persistent pada rentang 31 hari ini. Formasi persistent tetap dihitung setiap hari.</div>';
     }
     $$(".cal-day").forEach(el => el.addEventListener("click", () => { $("#dayDate").value = el.dataset.date; setView("dashboard"); loadDay(); }));
@@ -139,8 +156,9 @@ async function loadTrains() {
   target.innerHTML = '<div class="loading">Memuat master…</div>';
   try {
     const d = await api("/api/trains");
-    $("#trainCount").textContent = `${d.trains.length} pasangan · GAPEKA 2026`;
-    target.innerHTML = `<table><thead><tr><th>#</th><th>KA Datang</th><th>KA Berangkat</th><th>Nama</th><th>Stasiun</th><th>Relasi</th><th>Stabling</th><th>Stamformasi Asli</th><th>Realisasi Berlaku</th><th>Sumber / Berlaku Sejak</th></tr></thead><tbody>${d.trains.map((t,i)=>`<tr><td>${i+1}</td><td><b>${escapeHtml(t.ka_arrival)}</b></td><td><b>${escapeHtml(t.ka_departure)}</b></td><td>${escapeHtml(t.name)}${t.arrival_name && t.arrival_name !== t.name ? `<div class="tiny">Datang: ${escapeHtml(t.arrival_name)}</div>` : ""}</td><td>${escapeHtml(t.station)}</td><td>${escapeHtml(t.route||"—")}</td><td><span class="badge daop1">${escapeHtml(t.stabling)}</span></td><td class="mono">${escapeHtml(t.original_formation)}${t.arrival_formation && t.arrival_formation !== t.original_formation ? `<div class="tiny">SF datang: ${escapeHtml(t.arrival_formation)}</div>` : ""}</td><td class="mono formation-changed">${escapeHtml(t.current_realized_formation || t.original_formation)}</td><td>${escapeHtml(t.current_realization_source || "Master")}<div class="tiny">${t.current_realization_from ? `Mulai ${formatDateId(t.current_realization_from)}` : ""}${t.current_realization_until ? ` s.d. ${formatDateId(t.current_realization_until)}` : t.current_realized_formation ? " · sampai ada perubahan" : ""}</div></td></tr>`).join("")}</tbody></table>`;
+    const n = d.trains.length;
+    $("#trainCount").textContent = `${n} KA · ${d.trains.filter(t => t.direction === "DATANG").length} datang · ${d.trains.filter(t => t.direction === "BERANGKAT").length} berangkat`;
+    target.innerHTML = `<table><thead><tr><th>#</th><th>KA</th><th>Arah</th><th>Pasangan</th><th>Nama</th><th>Relasi</th><th>Jenis</th><th>Stamformasi Asli</th><th>Realisasi Berlaku</th><th>Sumber / Berlaku Sejak</th></tr></thead><tbody>${d.trains.map((t,i)=>`<tr><td>${i+1}</td><td><b>${escapeHtml(t.ka_no)}</b></td><td>${dirBadge(t.direction)}</td><td>${escapeHtml(t.pair_ka||"—")}</td><td>${escapeHtml(t.name)}</td><td>${escapeHtml(t.route||"—")}</td><td>${t.service_type === "FAKULTATIF" ? '<span class="badge fakultatif">FAKULTATIF</span>' : '<span class="badge jalan">REGULER</span>'}</td><td class="mono">${escapeHtml(t.original_formation)}</td><td class="mono formation-changed">${escapeHtml(t.current_realized_formation || t.original_formation)}</td><td>${escapeHtml(t.current_realization_source || "Master")}<div class="tiny">${t.current_realization_from ? `Mulai ${formatDateId(t.current_realization_from)}` : ""}${t.current_realization_until ? ` s.d. ${formatDateId(t.current_realization_until)}` : t.current_realized_formation ? " · sampai ada perubahan" : ""}</div></td></tr>`).join("")}</tbody></table>`;
   } catch(e){ target.innerHTML=`<div class="message err">${escapeHtml(e.message)}</div>`; }
 }
 
@@ -149,7 +167,7 @@ async function loadDocuments() {
   target.innerHTML = '<div class="loading">Memuat dokumen…</div>';
   try {
     const d = await api("/api/documents");
-    target.innerHTML = d.documents.length ? `<table><thead><tr><th>Dokumen</th><th>Terbit</th><th>File</th><th>Status</th><th>Rule DAO</th><th>KA Tambahan</th><th>Review Tambahan</th><th>Diabaikan non-DAO</th><th>External</th></tr></thead><tbody>${d.documents.map(x=>`<tr><td><b>${escapeHtml(x.doc_type)}/${escapeHtml(x.doc_number||"?")}</b></td><td>${x.issued_at ? new Date(x.issued_at).toLocaleString("id-ID",{timeZone:"Asia/Jakarta"}) : "—"}</td><td>${escapeHtml(x.filename||"Teks ditempel")}</td><td><span class="badge ${String(x.status).toLowerCase()}">${escapeHtml(x.status)}</span></td><td>${x.dao_rule_count}</td><td>${x.additional_rule_count}</td><td>${x.additional_review_count}</td><td>${x.ignored_non_dao_count}</td><td>${x.external_rule_count}</td></tr>`).join("")}</tbody></table>` : '<div class="empty">Belum ada OMR/JOP/WAM yang di-upload.</div>';
+    target.innerHTML = d.documents.length ? `<table><thead><tr><th>Dokumen</th><th>Terbit</th><th>File</th><th>Status</th><th>Rule DAO</th><th>KA Tambahan</th><th>Review Tambahan</th><th>Diabaikan non-DAO</th><th>External</th></tr></thead><tbody>${d.documents.map(x=>`<tr><td><b>${escapeHtml(x.doc_type)}/${escapeHtml(x.doc_number||"?")}</b></td><td>${x.issued_at ? new Date(x.issued_at).toLocaleString("id-ID",{timeZone:"Asia/Jakarta"}) : "—"}</td><td>${escapeHtml(x.filename||"Teks ditempel")}</td><td><span class="badge ${String(x.status).toLowerCase()}">${escapeHtml(x.status)}</span></td><td>${x.dao_rule_count}</td><td>${x.additional_rule_count}</td><td>${x.additional_review_count}</td><td>${x.ignored_non_dao_count}</td><td>${x.external_rule_count}</td></tr>`).join("")}</tbody></table>` : '<div class="empty">Belum ada OMR/JOP/WAM/PO yang di-upload.</div>';
   } catch(e){ target.innerHTML=`<div class="message err">${escapeHtml(e.message)}</div>`; }
 }
 
@@ -168,7 +186,7 @@ function renderReview(payload) {
     EXTERNAL_DEPENDENCY: ["DAOP LAIN", "external"],
   }[r.scope] || [r.scope, "external"]);
   $("#reviewContent").innerHTML = `${storageWarning}
-    <div class="message ok">Filter: <b>${counts.activeDao||0}</b> rule master DAO · <b>${counts.additionalDao||0}</b> KA tambahan DAO · <b>${counts.ignoredNonDao||0}</b> DAOP 1 non-DAO diabaikan.</div>
+    <div class="message ok">Filter: <b>${counts.activeDao||0}</b> KA stabling DAO · <b>${counts.additionalDao||0}</b> KA tambahan DAO · <b>${counts.ignoredNonDao||0}</b> KA lain diabaikan · <b>${counts.external||0}</b> DAOP lain.</div>
     <div class="kv"><div class="k">Dokumen</div><div><b>${escapeHtml(doc.doc_type)}/${escapeHtml(doc.doc_number||"?")}</b></div><div class="k">Tanggal terbit</div><div>${doc.issued_at ? new Date(doc.issued_at).toLocaleString("id-ID",{timeZone:"Asia/Jakarta"}) : "Tidak terdeteksi"}</div><div class="k">Jumlah hasil parser</div><div>${rules.length}</div></div>
     ${rules.map(r => { const [label, cls] = scopeLabel(r); const review = r.scope === 'REVIEW_ADDITIONAL_DAO'; return `<article class="rule-card ${['ACTIVE_DAO_RULE','ADDITIONAL_DAO_RULE'].includes(r.scope) ? 'active':'external'}"><div class="rule-head"><h4>${escapeHtml(r.ka_no||"KA ?")} ${r.train_name ? '· '+escapeHtml(r.train_name):''}</h4><span class="badge ${cls}">${label}</span></div><div class="kv"><div class="k">Butir</div><div>${escapeHtml(r.clause||"—")}</div><div class="k">Berlaku</div><div>${escapeHtml(r.validity_mode||"—")} · ${formatDateId(r.effective_start)}${r.effective_end && String(r.effective_end).slice(0,10)!==String(r.effective_start).slice(0,10) ? ` s.d. ${formatDateId(r.effective_end)}` : r.validity_mode==='OPEN_ENDED' ? ' → sampai ada perubahan' : ''}</div><div class="k">Relasi</div><div>${escapeHtml(r.route||"—")}</div><div class="k">SF semula</div><div class="mono">${escapeHtml(r.sf_before||"—")}</div><div class="k">SF menjadi</div><div class="mono formation-changed">${escapeHtml(r.sf_after||"—")}</div><div class="k">Ikuti KA</div><div>${escapeHtml(r.inherit_from_ka||"—")}</div><div class="k">Confidence</div><div>${Math.round(Number(r.confidence)*100)}%</div></div>${r.ignored_reason ? `<div class="message err">${escapeHtml(r.ignored_reason)}</div>` : ''}${review ? `<label class="confirm-additional"><input type="checkbox" class="promote-additional" value="${r.id}" /> Konfirmasi: KA tambahan ini stabling DAO</label>` : ''}${Array.isArray(r.operations_json)&&r.operations_json.length?`<ul class="ops">${r.operations_json.map(op=>`<li><b>${escapeHtml(op.action)}</b> ${escapeHtml(op.raw)}</li>`).join("")}</ul>`:""}</article>`; }).join("")}
     <div class="approve-row"><span class="tiny">Yang diterapkan hanya master DAO + KA tambahan DAO yang lolos filter/konfirmasi.</span><button id="approveDoc" class="primary">Setujui & Terapkan DAO</button></div>`;

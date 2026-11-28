@@ -16,7 +16,7 @@ export default async () => {
         ORDER BY x.effective_start DESC, x.id DESC LIMIT 1
       ) fh ON TRUE
       WHERE t.active=TRUE AND t.stabling='DAO'
-      ORDER BY t.id
+      ORDER BY t.sort_order, t.id
     `);
     return json({ trains: rows });
   } catch (error) {

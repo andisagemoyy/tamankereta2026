@@ -106,7 +106,7 @@ export function parseDateSpec(text) {
 }
 
 function parseTargetFromText(raw) {
-  const m = String(raw || "").match(/\bpada\s+(?:(?:plb|ka)\s+)(R?[0-9]+[A-Za-z]?)\s*(?:\(([^)]+)\))?\s*(?:relasi\s+([A-Za-z0-9-]+))?/i);
+  const m = String(raw || "").match(/\bpada\s+(?:sf\s+)?(?:(?:plb|ka)\s+)(R?[0-9]+[A-Za-z]?)\s*(?:\(([^)]+)\))?\s*(?:relasi\s+([A-Za-z0-9-]+))?/i);
   if (!m) return null;
   return {
     targetKa: normalizeKa(m[1]),
@@ -116,25 +116,40 @@ function parseTargetFromText(raw) {
   };
 }
 
+const OP_VERB = /\b(?:tambahkan|tambah|lepas|lepaskan)\b/i;
+
+function operationFromSegment(segment, target) {
+  let seg = segment.trim();
+  if (target) seg = seg.replace(target.targetRaw, "").trim();
+  const ops = [];
+  const removeMatch = seg.match(/^(?:lepas|lepaskan)\b\s*(\([^)]*\))?\s*(.*)$/i);
+  if (removeMatch) {
+    const qualifier = removeMatch[1] || null;
+    const items = removeMatch[2].split(/\s+dan\s+|\s*,\s*/i).map((x) => x.trim()).filter(Boolean);
+    for (const item of items) ops.push({ action: "REMOVE", raw: item, qualifier, ...(target || {}) });
+    return ops;
+  }
+  const addMatch = seg.match(/^(?:tambahkan|tambah)\b\s*(\([^)]*\))?\s*(.*)$/i);
+  if (addMatch) {
+    const qualifier = addMatch[1] || null;
+    const items = addMatch[2].split(/\s+dan\s+|\s*,\s*/i).map((x) => x.trim()).filter(Boolean);
+    for (const item of items) ops.push({ action: "ADD", raw: item, qualifier, ...(target || {}) });
+  }
+  return ops;
+}
+
 export function parseOperations(block) {
   const operations = [];
   for (const sourceLine of String(block || "").split(/\r?\n/)) {
     const raw = sourceLine.replace(/\*/g, "").replace(/\s+/g, " ").trim();
     if (!raw) continue;
-    const low = raw.toLowerCase();
     const target = parseTargetFromText(raw);
 
-    if (low.startsWith("lepas ")) {
-      let payload = raw.slice(6).trim();
-      if (target) payload = payload.replace(target.targetRaw, "").trim();
-      const items = payload.split(/\s+dan\s+/i).map((s) => s.trim()).filter(Boolean);
-      for (const item of items) operations.push({ action: "REMOVE", raw: item, ...(target || {}) });
-    } else if (/\b(?:tambahkan|tambah)\b/i.test(raw)) {
-      const qualifierMatch = raw.match(/(?:tambahkan|tambah)\s*(\([^)]*\))?/i);
-      const qualifier = qualifierMatch?.[1] || null;
-      let payload = raw.replace(/^.*?\b(?:tambahkan|tambah)\b\s*(?:\([^)]*\))?\s*/i, "").trim();
-      if (target) payload = payload.replace(target.targetRaw, "").trim();
-      operations.push({ action: "ADD", raw: payload, qualifier, ...(target || {}) });
+    if (OP_VERB.test(raw)) {
+      // Satu baris bisa berisi beberapa operasi: "lepas 1k1.ss dan tambahkan (dinas) 1k1.panoramic".
+      const body = raw.replace(/^.*?(?=\b(?:tambahkan|tambah|lepas|lepaskan)\b)/i, "");
+      const segments = body.split(/\s+(?:dan\s+|lalu\s+|selanjutnya\s+|kemudian\s+)?(?=\b(?:tambahkan|tambah|lepas|lepaskan)\b)/i);
+      for (const seg of segments) operations.push(...operationFromSegment(seg, target));
     } else if (/\b(?:dibatalkan|batal)\b/i.test(raw)) {
       operations.push({ action: "CANCEL", raw, ...(target || {}) });
     }
@@ -143,7 +158,7 @@ export function parseOperations(block) {
 }
 
 export function splitDaopManagerBlocks(text) {
-  const regex = /^\s*([a-z])\.\s*manager\s+operasi\s+daop\s+(\d+)\s*[^\n]*/gim;
+  const regex = /^\s*(?:\d+\.\s*)?([a-z])\.\s*mana[gj]er\s+operasi\s+daop\s+(\d+)\s*[^\n]*/gim;
   const matches = [...String(text || "").matchAll(regex)];
   return matches.map((m, index) => {
     const start = m.index + m[0].length;
@@ -159,8 +174,9 @@ function extractKa(block) {
   const lines = String(block || "").split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
   // Prioritaskan baris identitas/aturan KA, bukan baris operasi "tambahkan ... pada KA/PLB ...".
   for (const line of lines) {
-    if (/\b(?:tambahkan|tambah|lepas)\b/i.test(line) && /\bpada\s+(?:ka|plb)\s+/i.test(line)) continue;
-    const m = line.match(/\bka\s+(R?[0-9]+[A-Za-z]?)\s*(?:\(([^)]+)\))?\s*(?:relasi\s+([A-Za-z0-9-]+))?/i);
+    if (OP_VERB.test(line) && /\bpada\s+(?:sf\s+)?(?:ka|plb)\s+/i.test(line)) continue;
+    if (/\bsesuai\s+kedatangan\b/i.test(line)) continue;
+    const m = line.match(/\b(?:ka|plb)\s+(R?[0-9]+[A-Za-z]?)\s*(?:\(([^)]+)\))?\s*(?:relasi\s+([A-Za-z0-9-]+))?/i);
     if (m) {
       return {
         kaNo: normalizeKa(m[1]),
@@ -170,7 +186,7 @@ function extractKa(block) {
     }
   }
 
-  const matches = [...String(block || "").matchAll(/\bka\s+(R?[0-9]+[A-Za-z]?)\s*(?:\(([^)]+)\))?\s*(?:relasi\s+([A-Za-z0-9-]+))?/gi)];
+  const matches = [...String(block || "").matchAll(/\b(?:ka|plb)\s+(R?[0-9]+[A-Za-z]?)\s*(?:\(([^)]+)\))?\s*(?:relasi\s+([A-Za-z0-9-]+))?/gi)];
   if (!matches.length) return { kaNo: null, trainName: null, route: null };
   const m = matches.find((x) => x[3]) || matches[0];
   return {
@@ -181,13 +197,15 @@ function extractKa(block) {
 }
 
 function parseStatus(block) {
-  if (/\bka\s+r?[0-9]+[a-z]?[^\n]{0,120}\b(?:dibatalkan|batal)\b/i.test(block) || /\bperjalanan[^\n]{0,80}\b(?:dibatalkan|batal)\b/i.test(block)) return "BATAL";
-  if (/\bka\s+r?[0-9]+[a-z]?[^\n]{0,120}\b(?:dijalankan|jalan fakultatif|dijalankan fakultatif)\b/i.test(block)) return "JALAN";
+  if (/\b(?:ka|plb)\s+r?[0-9]+[a-z]?[^\n]{0,120}\b(?:dibatalkan|batal)\b/i.test(block) || /\bperjalanan[^\n]{0,80}\b(?:dibatalkan|batal)\b/i.test(block)) return "BATAL";
+  if (/\b(?:batalkan|dibatalkan)\b[^\n]{0,40}\b(?:ka|plb)\s+r?[0-9]+[a-z]?/i.test(block)) return "BATAL";
+  if (/\b(?:ka|plb)\s+r?[0-9]+[a-z]?[^\n]{0,120}\b(?:dijalankan|jalan fakultatif|dijalankan fakultatif|diberangkatkan)\b/i.test(block)) return "JALAN";
+  if (/\b(?:jalankan|dijalankan|operasikan|dioperasikan|berangkatkan)\b[^\n]{0,40}\b(?:ka|plb)\s+r?[0-9]+[a-z]?/i.test(block)) return "JALAN";
   return null;
 }
 
 function genericFormation(block) {
-  const line = String(block || "").match(/(?:stamformasi|\bsf\b)\s*(?:ka\s+r?[0-9]+[a-z]?)?\s*(?:adalah|:|menjadi)?\s*([^\n]+)/i)?.[1];
+  const line = String(block || "").match(/(?:stamformasi|\bsf\b)\s*(?:(?:ka|plb)\s+r?[0-9]+[a-z]?)?\s*(?:adalah|:|menjadi)?\s*([^\n]+)/i)?.[1];
   if (!line) return null;
   if (/semula/i.test(line)) return null;
   return cleanFormation(line);
@@ -238,7 +256,7 @@ function makeRule({ clauseLetter, daop, block, dateSpec, kaNo, trainName, route,
 
 export function parseDocumentText(input) {
   const text = String(input || "").replace(/\r\n/g, "\n");
-  const headerMatch = text.match(/\b(OMR|JOP|WAM)\s*\/\s*([0-9A-Za-z.-]+)\b/i);
+  const headerMatch = text.match(/\b(OMR|JOP|WAM|PO)\s*\/\s*([0-9A-Za-z.-]+)\b/i);
   const docType = headerMatch?.[1]?.toUpperCase() || "UNKNOWN";
   const docNumber = headerMatch?.[2] || null;
   const issuedAt = parseHeaderDate(text);
@@ -255,7 +273,7 @@ export function parseDocumentText(input) {
     const primary = extractKa(block);
     const sfBefore = cleanFormation(block.match(/sf\s+semula\s+([^\n]*?)(?=\s+menjadi\b|$)/im)?.[1] || null);
     const sfAfterExplicit = cleanFormation(block.match(/\bmenjadi\s+([^\n]+)/i)?.[1] || null);
-    const inheritFromKa = normalizeKa(block.match(/sesuai\s+kedatangan\s+ka\s+(R?[0-9]+[A-Za-z]?)/i)?.[1] || null);
+    const inheritFromKa = normalizeKa(block.match(/sesuai\s+kedatangan\s+(?:ka|plb)\s+(R?[0-9]+[A-Za-z]?)/i)?.[1] || null);
     const allOperations = parseOperations(block);
     const statusAction = parseStatus(block);
     const additional = isAdditionalTrain(block, docType, primary.trainName);
@@ -327,14 +345,10 @@ export function classifyRuleForDao(rule, masterRows = []) {
   }
 
   const k = kaKey(rule.kaNo);
-  const master = masterRows.find((t) => {
-    const arr = kaKey(t.ka_arrival ?? t.kaArrival);
-    const dep = kaKey(t.ka_departure ?? t.kaDeparture);
-    return k && (k === arr || k === dep) && String(t.stabling || "").toUpperCase() === "DAO";
-  });
+  const master = masterRows.find((t) => k && kaKey(t.ka_no ?? t.kaNo) === k && String(t.stabling || "").toUpperCase() === "DAO");
 
   if (master) {
-    return { ...rule, scope: "ACTIVE_DAO_RULE", targetKind: "MASTER_DAO", masterTrainId: master.id, ignoredReason: null };
+    return { ...rule, scope: "ACTIVE_DAO_RULE", targetKind: "MASTER_DAO", masterTrainId: master.id, masterDirection: master.direction || null, ignoredReason: null };
   }
 
   if (rule.isAdditionalTrain) {
@@ -355,7 +369,7 @@ export function classifyRuleForDao(rule, masterRows = []) {
     scope: "IGNORED_NON_DAO",
     targetKind: "NON_DAO",
     masterTrainId: null,
-    ignoredReason: "KA DAOP 1 ini tidak ada dalam master rangkaian stabling DAO, sehingga diabaikan Taman Kereta Jakarta Kota.",
+    ignoredReason: "KA ini bukan salah satu dari KA stabling DAO (master datang/berangkat GAPEKA 2026), sehingga diabaikan.",
   };
 }
 
@@ -374,7 +388,7 @@ function parseFormationToken(token) {
 }
 
 function parseOperationItem(raw) {
-  const cleaned = cleanFormation(raw)?.replace(/\s+(?:tm\.?f|ld)\b.*$/i, "").trim();
+  const cleaned = cleanFormation(raw)?.replace(/\s+(?:tm\.?\s*f|ld)\b.*$/i, "").replace(/\((?:ld|dinas|luar dinas)\)/ig, "").trim();
   const m = String(cleaned || "").match(/^(\d+)\s*(.+)$/);
   if (!m) return null;
   return { count: Number(m[1]), label: m[2].trim(), canonical: canonicalCarType(m[2]) };

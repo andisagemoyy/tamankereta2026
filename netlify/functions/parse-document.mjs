@@ -39,7 +39,7 @@ export default async (req) => {
     if (!text.trim()) return json({ error: "Teks dokumen kosong atau PDF tidak memiliki text layer." }, 400);
 
     const parsedRaw = parseDocumentText(text);
-    const masterRes = await client.query("SELECT id, ka_arrival, ka_departure, name, stabling FROM trains WHERE active=TRUE AND stabling='DAO'");
+    const masterRes = await client.query("SELECT id, ka_no, direction, name, stabling FROM trains WHERE active=TRUE AND stabling='DAO'");
     const classifiedRules = parsedRaw.rules.map((r) => classifyRuleForDao(r, masterRes.rows));
     const parsed = { ...parsedRaw, rules: classifiedRules };
 

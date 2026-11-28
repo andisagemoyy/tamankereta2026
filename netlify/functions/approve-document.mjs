@@ -46,7 +46,7 @@ export default async (req) => {
         const trainRes = await conn.query(`
           SELECT * FROM trains
           WHERE active=TRUE AND stabling='DAO'
-            AND (${sqlKaKey("ka_arrival")}=$1 OR ${sqlKaKey("ka_departure")}=$1)
+            AND ${sqlKaKey("ka_no")}=$1
           LIMIT 1
         `, [ka]);
         const train = trainRes.rows[0];

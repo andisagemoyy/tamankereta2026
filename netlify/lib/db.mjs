@@ -42,7 +42,7 @@ export function json(data, status = 200) {
 async function loadContext(fromDate, toDate) {
   const client = db();
   const [trainsRes, historyRes, rulesRes, snapsRes, additionalRes] = await Promise.all([
-    client.query("SELECT * FROM trains WHERE active = TRUE AND stabling = 'DAO' ORDER BY id"),
+    client.query("SELECT * FROM trains WHERE active = TRUE AND stabling = 'DAO' ORDER BY sort_order, id"),
     client.query(`SELECT * FROM formation_history WHERE effective_start <= $2::date AND (effective_end IS NULL OR effective_end >= $1::date) ORDER BY train_id, effective_start, id`, [fromDate, toDate]),
     client.query(`SELECT r.*, d.doc_type, d.doc_number, d.issued_at FROM rules r JOIN documents d ON d.id = r.document_id WHERE r.approved = TRUE AND r.scope = 'ACTIVE_DAO_RULE' AND COALESCE(r.materialized, FALSE) = FALSE AND r.effective_start IS NOT NULL AND r.effective_start <= $2::date AND (r.effective_end IS NULL OR r.effective_end >= $1::date OR r.validity_mode='OPEN_ENDED') ORDER BY d.issued_at NULLS FIRST, r.id`, [fromDate, toDate]),
     client.query(`SELECT * FROM daily_snapshots WHERE snapshot_date BETWEEN $1::date AND $2::date`, [fromDate, toDate]),

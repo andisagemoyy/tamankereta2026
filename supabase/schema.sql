@@ -3,19 +3,20 @@
 -- Jalankan SEKALI di Supabase → SQL Editor → New query → Run.
 -- Data master KA ada di file terpisah: supabase/seed_gapeka2026.sql
 
+-- Master: satu baris = satu nomor KA stabling DAO (KA datang dan KA berangkat terpisah).
 CREATE TABLE IF NOT EXISTS public.trains (
   id BIGSERIAL PRIMARY KEY,
-  ka_arrival TEXT NOT NULL,
-  ka_departure TEXT NOT NULL UNIQUE,
-  arrival_name TEXT,
+  ka_no TEXT NOT NULL UNIQUE,
+  direction TEXT NOT NULL CHECK (direction IN ('DATANG', 'BERANGKAT')),
+  pair_ka TEXT,
   name TEXT NOT NULL,
+  route TEXT,
   station TEXT NOT NULL DEFAULT 'GMR',
   stabling TEXT NOT NULL DEFAULT 'DAO',
-  arrival_route TEXT,
-  route TEXT,
-  arrival_formation TEXT,
+  service_type TEXT NOT NULL DEFAULT 'REGULER' CHECK (service_type IN ('REGULER', 'FAKULTATIF')),
   original_formation TEXT NOT NULL,
   source_note TEXT,
+  sort_order INT NOT NULL DEFAULT 0,
   active BOOLEAN NOT NULL DEFAULT TRUE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()

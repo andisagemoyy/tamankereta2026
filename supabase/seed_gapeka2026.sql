@@ -1,85 +1,138 @@
 -- TAMAN KERETA JAKARTA KOTA · SEED MASTER GAPEKA 2026
--- Sumber: data/Jadwal_KA_Jakarta_Kota_GAPEKA_2026.pdf (26 pasangan KA stabling DAO).
+-- Sumber: data/Jadwal_KA_Jakarta_Kota_GAPEKA_2026.pdf
+-- 26 pasangan = 52 nomor KA stabling DAO (datang & berangkat dicatat terpisah).
+-- Nomor berakhiran F = KA fakultatif (jalan hanya jika ditetapkan JOP/WAM/PO).
 -- Jalankan SETELAH supabase/schema.sql. Aman dijalankan ulang.
--- original_formation = SF berangkat; arrival_formation = SF datang (bisa berbeda, misal ada 1B/BP).
 
-INSERT INTO public.trains (ka_arrival, ka_departure, arrival_name, name, station, stabling, arrival_route, route, arrival_formation, original_formation, source_note)
+INSERT INTO public.trains (ka_no, direction, pair_ka, name, route, station, stabling, service_type, original_formation, source_note, sort_order)
 VALUES
-('R53', 'R54', 'Brawijaya', 'Brawijaya', 'GMR', 'DAO', 'ML-GMR', 'GMR-ML', '8K1NI-1M1-1P', '8K1NI-1M1-1P', 'GAPEKA 2026 · KET L'),
-('R127', 'R130', 'Pangandaran', 'Papandayan', 'GMR', 'DAO', 'SDR-GMR', 'GMR-GRT', '1K1WIS-3K1SS-4K3SS-1M1-1P', '1K1WIS-3K1SS-4K3SS-1M1-1P', 'GAPEKA 2026 · KET D'),
-('R25', 'R26', 'Muria', 'Muria', 'GMR', 'DAO', 'SMT-GMR', 'GMR-SMT', '9K1NI-1M1-1P', '9K1NI-1M1-1P', 'GAPEKA 2026 · KET L'),
-('R49', 'R132', 'Gajayana', 'Parahyangan', 'GMR', 'DAO', 'ML-GMR', 'GMR-BD', '1K1LUX26-8K1SS(NG)-1M1SS(NG)-1PSS(NG)', '1K1LUX26-8K1SS(NG)-1M1SS(NG)-1PSS(NG)', 'GAPEKA 2026 · KET D'),
-('R71F', 'R64F', 'Purwojaya', 'Purwojaya', 'GMR', 'DAO', 'CP-GMR', 'GMR-CP', '8K1NI-1M1-1P', '8K1NI-1M1-1P', 'GAPEKA 2026 · KET D'),
-('R33', 'R32', 'Taksaka', 'Taksaka', 'GMR', 'DAO', 'YK-GMR', 'GMR-YK', '2K1LUX26-8K1SS(NG)-1M1SS(NG)-1PSS(NG)', '2K1LUX26-8K1SS(NG)-1M1SS(NG)-1PSS(NG)', 'GAPEKA 2026 · KET D'),
-('R19', 'R20', 'Muria', 'Muria', 'GMR', 'DAO', 'SMT-GMR', 'GMR-SMT', '9K1SS(NG)-1M1SS(NG)-1PSS(NG)', '9K1SS(NG)-1M1SS(NG)-1PSS(NG)', 'GAPEKA 2026 · KET D'),
-('R41', 'R138', 'Pandalungan', 'Parahyangan', 'GMR', 'DAO', 'JR-GMR', 'GMR-BD', '8K1SS-1M1-1P-1B/BP', '8K1SS-1M1-1P', 'GAPEKA 2026 · KET D'),
-('R15', 'R16', 'Argo Dwipangga', 'Argo Dwipangga', 'GMR', 'DAO', 'SLO-GMR', 'GMR-SLO', '2K1LUX26-7K1SS(NG)-1M1SS(NG)-1PSS(NG)', '2K1LUX26-7K1SS(NG)-1M1SS(NG)-1PSS(NG)', 'GAPEKA 2026 · KET D'),
-('R3', 'R2', 'Anggrek', 'Anggrek', 'GMR', 'DAO', 'SBI-GMR', 'GMR-SBI', '1T-8K1SS(NG)-1M1SS(NG)-1PSS(NG)', '1T-8K1SS(NG)-1M1SS(NG)-1PSS(NG)', 'GAPEKA 2026 · KET D'),
-('R57', 'R56', 'Sembrani', 'Sembrani', 'GMR', 'DAO', 'SBI-GMR', 'GMR-SBI', '2K1LUX26-8K1SS-1M1-1P', '2K1LUX26-8K1SS-1M1-1P', 'GAPEKA 2026 · KET D'),
-('R45', 'R46', 'Pandalungan 2', 'Pandalungan 2', 'GMR', 'DAO', 'JR-GMR', 'GMR-JR', '8K1SS-1M1-1P', '8K1SS-1M1-1P', 'GAPEKA 2026 · KET D'),
-('R125', 'R126', 'Batavia', 'Batavia', 'GMR', 'DAO', 'SLO-GMR', 'GMR-SLO', '4K1SS(NG)-4K3SS(NG)-1M1SS(NG)-1PSS(NG)', '4K1SS(NG)-4K3SS(NG)-1M1SS(NG)-1PSS(NG)', 'GAPEKA 2026 · KET D'),
-('R61', 'R60', 'Manahan', 'Manahan', 'GMR', 'DAO', 'SLO-GMR', 'GMR-SLO', '1K1WIS-8K1SS-1M1-1P', '1K1WIS-8K1SS-1M1-1P', 'GAPEKA 2026 · KET D'),
-('R17', 'R18', 'Muria', 'Muria', 'GMR', 'DAO', 'SMT-GMR', 'GMR-SMT', '9K1SS(NG)-1M1SS(NG)-1PSS(NG)', '9K1SS(NG)-1M1SS(NG)-1PSS(NG)', 'GAPEKA 2026 · KET L'),
-('R51', 'R52', 'Brawijaya', 'Brawijaya', 'GMR', 'DAO', 'ML-GMR', 'GMR-ML', '8K1NI-1M1-1P', '8K1NI-1M1-1P', 'GAPEKA 2026 · KET L'),
-('R75F', 'R76F', 'Borobudur', 'Borobudur', 'GMR', 'DAO', 'LPN-GMR', 'GMR-LPN', '8K1(NG)-1M1-1P', '8K1(NG)-1M1-1P', 'GAPEKA 2026 · KET D'),
-('R55', 'R58', 'Sembrani', 'Sembrani', 'GMR', 'DAO', 'SBI-GMR', 'GMR-SBI', '2K1LUX26-8K1SS-1M1-1P', '2K1LUX26-8K1SS-1M1-1P', 'GAPEKA 2026 · KET L'),
-('R133', 'R50', 'Parahyangan', 'Gajayana', 'GMR', 'DAO', 'BD-GMR', 'GMR-ML', '1K1LUX26-8K1SS(NG)-1M1SS(NG)-1PSS(NG)', '1K1LUX26-8K1SS(NG)-1M1SS(NG)-1PSS(NG)', 'GAPEKA 2026 · KET D'),
-('R1', 'R4', 'Anggrek', 'Anggrek', 'GMR', 'DAO', 'SBI-GMR', 'GMR-SBI', '1T-8K1SS(NG)-1M1SS(NG)-1PSS(NG)', '1T-8K1SS(NG)-1M1SS(NG)-1PSS(NG)', 'GAPEKA 2026 · KET L'),
-('R13', 'R14', 'Argo Lawu', 'Argo Lawu', 'GMR', 'DAO', 'SLO-GMR', 'GMR-SLO', '2K1LUX26-7K1SS(NG)-1M1SS(NG)-1PSS(NG)', '2K1LUX26-7K1SS(NG)-1M1SS(NG)-1PSS(NG)', 'GAPEKA 2026 · KET D'),
-('R137', 'R42', 'Parahyangan', 'Pandalungan', 'GMR', 'DAO', 'BD-GMR', 'GMR-JR', '8K1SS-1M1-1P', '8K1SS-1M1-1P-1B/BP', 'GAPEKA 2026 · KET D'),
-('R29', 'R34', 'Taksaka', 'Taksaka', 'GMR', 'DAO', 'YK-GMR', 'GMR-YK', '2K1LUX26-8K1SS(NG)-1M1SS(NG)-1PSS(NG)', '2K1LUX26-8K1SS(NG)-1M1SS(NG)-1PSS(NG)', 'GAPEKA 2026 · KET D'),
-('R59', 'R62', 'Manahan', 'Manahan', 'GMR', 'DAO', 'SLO-GMR', 'GMR-SLO', '1K1WIS-8K1SS-1M1-1P', '1K1WIS-8K1SS-1M1-1P', 'GAPEKA 2026 · KET L'),
-('R35', 'R36', 'Argo Anjasmoro', 'Argo Anjasmoro', 'GMR', 'DAO', 'SBI-GMR', 'GMR-SBI', '8K1SS-1M1-1P', '8K1SS-1M1-1P', 'GAPEKA 2026 · KET L'),
-('R79F', 'R80F', 'Gajayana Fakultatif', 'Gajayana Fakultatif', 'GMR', 'DAO', 'ML-GMR', 'GMR-ML', '8K1(NG)-1M1-1P', '8K1(NG)-1M1-1P', 'GAPEKA 2026 · KET D')
-ON CONFLICT (ka_departure) DO UPDATE SET
-  ka_arrival = EXCLUDED.ka_arrival,
-  arrival_name = EXCLUDED.arrival_name,
+('R53', 'DATANG', 'R54', 'Brawijaya', 'ML-GMR', 'GMR', 'DAO', 'REGULER', '8K1NI-1M1-1P', 'GAPEKA 2026 · KET L', 11),
+('R54', 'BERANGKAT', 'R53', 'Brawijaya', 'GMR-ML', 'GMR', 'DAO', 'REGULER', '8K1NI-1M1-1P', 'GAPEKA 2026 · KET L', 12),
+('R127', 'DATANG', 'R130', 'Pangandaran', 'SDR-GMR', 'GMR', 'DAO', 'REGULER', '1K1WIS-3K1SS-4K3SS-1M1-1P', 'GAPEKA 2026 · KET D', 21),
+('R130', 'BERANGKAT', 'R127', 'Papandayan', 'GMR-GRT', 'GMR', 'DAO', 'REGULER', '1K1WIS-3K1SS-4K3SS-1M1-1P', 'GAPEKA 2026 · KET D', 22),
+('R25', 'DATANG', 'R26', 'Muria', 'SMT-GMR', 'GMR', 'DAO', 'REGULER', '9K1NI-1M1-1P', 'GAPEKA 2026 · KET L', 31),
+('R26', 'BERANGKAT', 'R25', 'Muria', 'GMR-SMT', 'GMR', 'DAO', 'REGULER', '9K1NI-1M1-1P', 'GAPEKA 2026 · KET L', 32),
+('R49', 'DATANG', 'R132', 'Gajayana', 'ML-GMR', 'GMR', 'DAO', 'REGULER', '1K1LUX26-8K1SS(NG)-1M1SS(NG)-1PSS(NG)', 'GAPEKA 2026 · KET D', 41),
+('R132', 'BERANGKAT', 'R49', 'Parahyangan', 'GMR-BD', 'GMR', 'DAO', 'REGULER', '1K1LUX26-8K1SS(NG)-1M1SS(NG)-1PSS(NG)', 'GAPEKA 2026 · KET D', 42),
+('R71F', 'DATANG', 'R64F', 'Purwojaya', 'CP-GMR', 'GMR', 'DAO', 'FAKULTATIF', '8K1NI-1M1-1P', 'GAPEKA 2026 · KET D', 51),
+('R64F', 'BERANGKAT', 'R71F', 'Purwojaya', 'GMR-CP', 'GMR', 'DAO', 'FAKULTATIF', '8K1NI-1M1-1P', 'GAPEKA 2026 · KET D', 52),
+('R33', 'DATANG', 'R32', 'Taksaka', 'YK-GMR', 'GMR', 'DAO', 'REGULER', '2K1LUX26-8K1SS(NG)-1M1SS(NG)-1PSS(NG)', 'GAPEKA 2026 · KET D', 61),
+('R32', 'BERANGKAT', 'R33', 'Taksaka', 'GMR-YK', 'GMR', 'DAO', 'REGULER', '2K1LUX26-8K1SS(NG)-1M1SS(NG)-1PSS(NG)', 'GAPEKA 2026 · KET D', 62),
+('R19', 'DATANG', 'R20', 'Muria', 'SMT-GMR', 'GMR', 'DAO', 'REGULER', '9K1SS(NG)-1M1SS(NG)-1PSS(NG)', 'GAPEKA 2026 · KET D', 71),
+('R20', 'BERANGKAT', 'R19', 'Muria', 'GMR-SMT', 'GMR', 'DAO', 'REGULER', '9K1SS(NG)-1M1SS(NG)-1PSS(NG)', 'GAPEKA 2026 · KET D', 72),
+('R41', 'DATANG', 'R138', 'Pandalungan', 'JR-GMR', 'GMR', 'DAO', 'REGULER', '8K1SS-1M1-1P-1B/BP', 'GAPEKA 2026 · KET D', 81),
+('R138', 'BERANGKAT', 'R41', 'Parahyangan', 'GMR-BD', 'GMR', 'DAO', 'REGULER', '8K1SS-1M1-1P', 'GAPEKA 2026 · KET D', 82),
+('R15', 'DATANG', 'R16', 'Argo Dwipangga', 'SLO-GMR', 'GMR', 'DAO', 'REGULER', '2K1LUX26-7K1SS(NG)-1M1SS(NG)-1PSS(NG)', 'GAPEKA 2026 · KET D', 91),
+('R16', 'BERANGKAT', 'R15', 'Argo Dwipangga', 'GMR-SLO', 'GMR', 'DAO', 'REGULER', '2K1LUX26-7K1SS(NG)-1M1SS(NG)-1PSS(NG)', 'GAPEKA 2026 · KET D', 92),
+('R3', 'DATANG', 'R2', 'Anggrek', 'SBI-GMR', 'GMR', 'DAO', 'REGULER', '1T-8K1SS(NG)-1M1SS(NG)-1PSS(NG)', 'GAPEKA 2026 · KET D', 101),
+('R2', 'BERANGKAT', 'R3', 'Anggrek', 'GMR-SBI', 'GMR', 'DAO', 'REGULER', '1T-8K1SS(NG)-1M1SS(NG)-1PSS(NG)', 'GAPEKA 2026 · KET D', 102),
+('R57', 'DATANG', 'R56', 'Sembrani', 'SBI-GMR', 'GMR', 'DAO', 'REGULER', '2K1LUX26-8K1SS-1M1-1P', 'GAPEKA 2026 · KET D', 111),
+('R56', 'BERANGKAT', 'R57', 'Sembrani', 'GMR-SBI', 'GMR', 'DAO', 'REGULER', '2K1LUX26-8K1SS-1M1-1P', 'GAPEKA 2026 · KET D', 112),
+('R45', 'DATANG', 'R46', 'Pandalungan 2', 'JR-GMR', 'GMR', 'DAO', 'REGULER', '8K1SS-1M1-1P', 'GAPEKA 2026 · KET D', 121),
+('R46', 'BERANGKAT', 'R45', 'Pandalungan 2', 'GMR-JR', 'GMR', 'DAO', 'REGULER', '8K1SS-1M1-1P', 'GAPEKA 2026 · KET D', 122),
+('R125', 'DATANG', 'R126', 'Batavia', 'SLO-GMR', 'GMR', 'DAO', 'REGULER', '4K1SS(NG)-4K3SS(NG)-1M1SS(NG)-1PSS(NG)', 'GAPEKA 2026 · KET D', 131),
+('R126', 'BERANGKAT', 'R125', 'Batavia', 'GMR-SLO', 'GMR', 'DAO', 'REGULER', '4K1SS(NG)-4K3SS(NG)-1M1SS(NG)-1PSS(NG)', 'GAPEKA 2026 · KET D', 132),
+('R61', 'DATANG', 'R60', 'Manahan', 'SLO-GMR', 'GMR', 'DAO', 'REGULER', '1K1WIS-8K1SS-1M1-1P', 'GAPEKA 2026 · KET D', 141),
+('R60', 'BERANGKAT', 'R61', 'Manahan', 'GMR-SLO', 'GMR', 'DAO', 'REGULER', '1K1WIS-8K1SS-1M1-1P', 'GAPEKA 2026 · KET D', 142),
+('R17', 'DATANG', 'R18', 'Muria', 'SMT-GMR', 'GMR', 'DAO', 'REGULER', '9K1SS(NG)-1M1SS(NG)-1PSS(NG)', 'GAPEKA 2026 · KET L', 151),
+('R18', 'BERANGKAT', 'R17', 'Muria', 'GMR-SMT', 'GMR', 'DAO', 'REGULER', '9K1SS(NG)-1M1SS(NG)-1PSS(NG)', 'GAPEKA 2026 · KET L', 152),
+('R51', 'DATANG', 'R52', 'Brawijaya', 'ML-GMR', 'GMR', 'DAO', 'REGULER', '8K1NI-1M1-1P', 'GAPEKA 2026 · KET L', 161),
+('R52', 'BERANGKAT', 'R51', 'Brawijaya', 'GMR-ML', 'GMR', 'DAO', 'REGULER', '8K1NI-1M1-1P', 'GAPEKA 2026 · KET L', 162),
+('R75F', 'DATANG', 'R76F', 'Borobudur', 'LPN-GMR', 'GMR', 'DAO', 'FAKULTATIF', '8K1(NG)-1M1-1P', 'GAPEKA 2026 · KET D', 171),
+('R76F', 'BERANGKAT', 'R75F', 'Borobudur', 'GMR-LPN', 'GMR', 'DAO', 'FAKULTATIF', '8K1(NG)-1M1-1P', 'GAPEKA 2026 · KET D', 172),
+('R55', 'DATANG', 'R58', 'Sembrani', 'SBI-GMR', 'GMR', 'DAO', 'REGULER', '2K1LUX26-8K1SS-1M1-1P', 'GAPEKA 2026 · KET L', 181),
+('R58', 'BERANGKAT', 'R55', 'Sembrani', 'GMR-SBI', 'GMR', 'DAO', 'REGULER', '2K1LUX26-8K1SS-1M1-1P', 'GAPEKA 2026 · KET L', 182),
+('R133', 'DATANG', 'R50', 'Parahyangan', 'BD-GMR', 'GMR', 'DAO', 'REGULER', '1K1LUX26-8K1SS(NG)-1M1SS(NG)-1PSS(NG)', 'GAPEKA 2026 · KET D', 191),
+('R50', 'BERANGKAT', 'R133', 'Gajayana', 'GMR-ML', 'GMR', 'DAO', 'REGULER', '1K1LUX26-8K1SS(NG)-1M1SS(NG)-1PSS(NG)', 'GAPEKA 2026 · KET D', 192),
+('R1', 'DATANG', 'R4', 'Anggrek', 'SBI-GMR', 'GMR', 'DAO', 'REGULER', '1T-8K1SS(NG)-1M1SS(NG)-1PSS(NG)', 'GAPEKA 2026 · KET L', 201),
+('R4', 'BERANGKAT', 'R1', 'Anggrek', 'GMR-SBI', 'GMR', 'DAO', 'REGULER', '1T-8K1SS(NG)-1M1SS(NG)-1PSS(NG)', 'GAPEKA 2026 · KET L', 202),
+('R13', 'DATANG', 'R14', 'Argo Lawu', 'SLO-GMR', 'GMR', 'DAO', 'REGULER', '2K1LUX26-7K1SS(NG)-1M1SS(NG)-1PSS(NG)', 'GAPEKA 2026 · KET D', 211),
+('R14', 'BERANGKAT', 'R13', 'Argo Lawu', 'GMR-SLO', 'GMR', 'DAO', 'REGULER', '2K1LUX26-7K1SS(NG)-1M1SS(NG)-1PSS(NG)', 'GAPEKA 2026 · KET D', 212),
+('R137', 'DATANG', 'R42', 'Parahyangan', 'BD-GMR', 'GMR', 'DAO', 'REGULER', '8K1SS-1M1-1P', 'GAPEKA 2026 · KET D', 221),
+('R42', 'BERANGKAT', 'R137', 'Pandalungan', 'GMR-JR', 'GMR', 'DAO', 'REGULER', '8K1SS-1M1-1P-1B/BP', 'GAPEKA 2026 · KET D', 222),
+('R29', 'DATANG', 'R34', 'Taksaka', 'YK-GMR', 'GMR', 'DAO', 'REGULER', '2K1LUX26-8K1SS(NG)-1M1SS(NG)-1PSS(NG)', 'GAPEKA 2026 · KET D', 231),
+('R34', 'BERANGKAT', 'R29', 'Taksaka', 'GMR-YK', 'GMR', 'DAO', 'REGULER', '2K1LUX26-8K1SS(NG)-1M1SS(NG)-1PSS(NG)', 'GAPEKA 2026 · KET D', 232),
+('R59', 'DATANG', 'R62', 'Manahan', 'SLO-GMR', 'GMR', 'DAO', 'REGULER', '1K1WIS-8K1SS-1M1-1P', 'GAPEKA 2026 · KET L', 241),
+('R62', 'BERANGKAT', 'R59', 'Manahan', 'GMR-SLO', 'GMR', 'DAO', 'REGULER', '1K1WIS-8K1SS-1M1-1P', 'GAPEKA 2026 · KET L', 242),
+('R35', 'DATANG', 'R36', 'Argo Anjasmoro', 'SBI-GMR', 'GMR', 'DAO', 'REGULER', '8K1SS-1M1-1P', 'GAPEKA 2026 · KET L', 251),
+('R36', 'BERANGKAT', 'R35', 'Argo Anjasmoro', 'GMR-SBI', 'GMR', 'DAO', 'REGULER', '8K1SS-1M1-1P', 'GAPEKA 2026 · KET L', 252),
+('R79F', 'DATANG', 'R80F', 'Gajayana Fakultatif', 'ML-GMR', 'GMR', 'DAO', 'FAKULTATIF', '8K1(NG)-1M1-1P', 'GAPEKA 2026 · KET D', 261),
+('R80F', 'BERANGKAT', 'R79F', 'Gajayana Fakultatif', 'GMR-ML', 'GMR', 'DAO', 'FAKULTATIF', '8K1(NG)-1M1-1P', 'GAPEKA 2026 · KET D', 262)
+ON CONFLICT (ka_no) DO UPDATE SET
+  direction = EXCLUDED.direction,
+  pair_ka = EXCLUDED.pair_ka,
   name = EXCLUDED.name,
+  route = EXCLUDED.route,
   station = EXCLUDED.station,
   stabling = EXCLUDED.stabling,
-  arrival_route = EXCLUDED.arrival_route,
-  route = EXCLUDED.route,
-  arrival_formation = EXCLUDED.arrival_formation,
+  service_type = EXCLUDED.service_type,
   original_formation = EXCLUDED.original_formation,
   source_note = EXCLUDED.source_note,
+  sort_order = EXCLUDED.sort_order,
   active = TRUE,
   updated_at = NOW();
 
--- Realisasi awal: SF GAPEKA 2026 berlaku mulai 1 Desember 2026 sampai ada perubahan (OMR/JOP).
-WITH seed(ka_departure, formation) AS (
+-- Realisasi awal: SF GAPEKA 2026 berlaku mulai 1 Desember 2026 sampai ada perubahan (OMR/JOP/WAM/PO).
+WITH seed(ka_no, formation) AS (
   VALUES
+  ('R53', '8K1NI-1M1-1P'),
   ('R54', '8K1NI-1M1-1P'),
+  ('R127', '1K1WIS-3K1SS-4K3SS-1M1-1P'),
   ('R130', '1K1WIS-3K1SS-4K3SS-1M1-1P'),
+  ('R25', '9K1NI-1M1-1P'),
   ('R26', '9K1NI-1M1-1P'),
+  ('R49', '1K1LUX26-8K1SS(NG)-1M1SS(NG)-1PSS(NG)'),
   ('R132', '1K1LUX26-8K1SS(NG)-1M1SS(NG)-1PSS(NG)'),
+  ('R71F', '8K1NI-1M1-1P'),
   ('R64F', '8K1NI-1M1-1P'),
+  ('R33', '2K1LUX26-8K1SS(NG)-1M1SS(NG)-1PSS(NG)'),
   ('R32', '2K1LUX26-8K1SS(NG)-1M1SS(NG)-1PSS(NG)'),
+  ('R19', '9K1SS(NG)-1M1SS(NG)-1PSS(NG)'),
   ('R20', '9K1SS(NG)-1M1SS(NG)-1PSS(NG)'),
+  ('R41', '8K1SS-1M1-1P-1B/BP'),
   ('R138', '8K1SS-1M1-1P'),
+  ('R15', '2K1LUX26-7K1SS(NG)-1M1SS(NG)-1PSS(NG)'),
   ('R16', '2K1LUX26-7K1SS(NG)-1M1SS(NG)-1PSS(NG)'),
+  ('R3', '1T-8K1SS(NG)-1M1SS(NG)-1PSS(NG)'),
   ('R2', '1T-8K1SS(NG)-1M1SS(NG)-1PSS(NG)'),
+  ('R57', '2K1LUX26-8K1SS-1M1-1P'),
   ('R56', '2K1LUX26-8K1SS-1M1-1P'),
+  ('R45', '8K1SS-1M1-1P'),
   ('R46', '8K1SS-1M1-1P'),
+  ('R125', '4K1SS(NG)-4K3SS(NG)-1M1SS(NG)-1PSS(NG)'),
   ('R126', '4K1SS(NG)-4K3SS(NG)-1M1SS(NG)-1PSS(NG)'),
+  ('R61', '1K1WIS-8K1SS-1M1-1P'),
   ('R60', '1K1WIS-8K1SS-1M1-1P'),
+  ('R17', '9K1SS(NG)-1M1SS(NG)-1PSS(NG)'),
   ('R18', '9K1SS(NG)-1M1SS(NG)-1PSS(NG)'),
+  ('R51', '8K1NI-1M1-1P'),
   ('R52', '8K1NI-1M1-1P'),
+  ('R75F', '8K1(NG)-1M1-1P'),
   ('R76F', '8K1(NG)-1M1-1P'),
+  ('R55', '2K1LUX26-8K1SS-1M1-1P'),
   ('R58', '2K1LUX26-8K1SS-1M1-1P'),
+  ('R133', '1K1LUX26-8K1SS(NG)-1M1SS(NG)-1PSS(NG)'),
   ('R50', '1K1LUX26-8K1SS(NG)-1M1SS(NG)-1PSS(NG)'),
+  ('R1', '1T-8K1SS(NG)-1M1SS(NG)-1PSS(NG)'),
   ('R4', '1T-8K1SS(NG)-1M1SS(NG)-1PSS(NG)'),
+  ('R13', '2K1LUX26-7K1SS(NG)-1M1SS(NG)-1PSS(NG)'),
   ('R14', '2K1LUX26-7K1SS(NG)-1M1SS(NG)-1PSS(NG)'),
+  ('R137', '8K1SS-1M1-1P'),
   ('R42', '8K1SS-1M1-1P-1B/BP'),
+  ('R29', '2K1LUX26-8K1SS(NG)-1M1SS(NG)-1PSS(NG)'),
   ('R34', '2K1LUX26-8K1SS(NG)-1M1SS(NG)-1PSS(NG)'),
+  ('R59', '1K1WIS-8K1SS-1M1-1P'),
   ('R62', '1K1WIS-8K1SS-1M1-1P'),
+  ('R35', '8K1SS-1M1-1P'),
   ('R36', '8K1SS-1M1-1P'),
+  ('R79F', '8K1(NG)-1M1-1P'),
   ('R80F', '8K1(NG)-1M1-1P')
 ), resolved AS (
   SELECT t.id AS train_id, s.formation
-  FROM seed s JOIN public.trains t ON UPPER(t.ka_departure) = UPPER(s.ka_departure)
+  FROM seed s JOIN public.trains t ON UPPER(t.ka_no) = UPPER(s.ka_no)
 )
 INSERT INTO public.formation_history (train_id, effective_start, effective_end, formation, source, notes, observed_as_of)
-SELECT r.train_id, '2026-12-01'::date, NULL, r.formation, 'BASELINE/GAPEKA2026', 'SF GAPEKA 2026', '2026-12-01'::date
+SELECT r.train_id, '2026-12-01'::date, NULL, r.formation, 'BASELINE/GAPEKA2026', NULL, '2026-12-01'::date
 FROM resolved r
 WHERE NOT EXISTS (
   SELECT 1 FROM public.formation_history fh

@@ -1,0 +1,52 @@
+d bandung0010        jop/178        19/11-'26          1445
+
+=cta=
+
+evp/vp man op sar angpen fas pamtib qc op opsar sar op jm pamtib
+kapusdalopka am sar opsar angpen angbar fas 1jak 2bd
+ks/b kdk kdt puk kupt crew jak gmr cpn pse ckp pwk bd
+
+1. menunjuk :
+   a. nota dinas cps no: 18/KT.202/XI/KA/2026 tanggal 18 november 2026
+     perihal permohonan penggandengan kereta wisata Rombongan Plataran;
+   b. warta dinas direksi pt. Kai (persero) no: omr/240d tgl 27 oktober 2026
+     perihal pengaturan penggandengan kawis priority pola fit bulan
+     november 2026;
+   c. ppk no 11 bulan november 2026;
+   d. duksar p dan t wil. jawa juni 2026;
+   e. gapeka 2025;
+
+2. terkait point 1 (satu) diatas, penggandengan kawis rombongan Plataran,
+  penetapan sf kami atur sebagai berikut :
+
+  a. manager operasi daop 1 jak
+    tanggal 21 november 2026
+    lepas 1k1.ss dan tambahkan (dinas) 1k1.panoramic tm f
+    pada sf plb 138b (parahyangan) relasi gmr-bd
+    sf semula 1k1.priority-8k1ss-1m1-1p
+    menjadi 1k1.panoramic-1k1.priority-7k1ss-1m1-1p
+
+  b. manajer operasi daop 2 bd
+    tanggal 21 november 2026
+    atur (luar dinas) 1k1.panoramic tm f
+    pada sf plb 137b (parahyangan) relasi bd-gmr
+    sesuai kedatangan plb 138b (parahyangan) relasi gmr-bd
+    sf semula 1k1.priority-8k1ss-1m1-1p
+    menjadi 1k1.panoramic(LD)-1k1.priority-7k1ss-1m1-1p
+
+
+3. e/vp s/manager operasi kapusdal opka daop 1jak 2bd atur dan kendalikan
+  kelancaran perka dalam lintasnya
+
+4. demikian untuk dilaksanakan.
+
+
+          direksi pt.kereta-api indonesia (persero)
+a.n dirop/jo/jop         cc :
+    jopr             -cjrf
+                     - cp jk jo re rm ro
+                      - cpc cpd cpf cpm cps jko
+                        joc jom jop rea rmc rmt rod ros
+hartawan budiharjo    - para manager cpc cpd cpf cpm cps
+  nipp.45910            jko jks joc jom jop rea rmc rmt rod ros
+

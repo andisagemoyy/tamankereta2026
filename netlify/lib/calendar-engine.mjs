@@ -56,12 +56,20 @@ function sourceBuckets(sources) {
   const omrSources = [];
   const jopSources = [];
   const wamSources = [];
+  const poSources = [];
   for (const s of sources) {
+    if (/^PO\//i.test(s) && !poSources.includes(s)) poSources.push(s);
     if (/^OMR\//i.test(s) && !omrSources.includes(s)) omrSources.push(s);
     if (/^JOP\//i.test(s) && !jopSources.includes(s)) jopSources.push(s);
     if (/^WAM\//i.test(s) && !wamSources.includes(s)) wamSources.push(s);
   }
-  return { omrSources, jopSources, wamSources };
+  return { omrSources, jopSources, wamSources, poSources };
+}
+
+// KA fakultatif: nomor KA berakhiran F (mis. R79F) atau ditandai service_type FAKULTATIF.
+export function isFakultatif(train) {
+  if (String(train?.service_type || "").toUpperCase() === "FAKULTATIF") return true;
+  return /F$/i.test(String(train?.ka_no || "").trim());
 }
 
 function historyForDate(historyRows, trainId, dateStr) {
@@ -99,17 +107,16 @@ export function buildDayFromContext(dateStr, context) {
   const masterRows = trains
     .filter((t) => t.active !== false && String(t.stabling || "").toUpperCase() === "DAO")
     .map((train) => {
-      const dep = kaKey(train.ka_departure);
-      const arr = kaKey(train.ka_arrival);
+      // Satu baris = satu nomor KA (datang ATAU berangkat). Rule hanya berlaku untuk nomor KA itu sendiri.
+      const key = kaKey(train.ka_no);
+      const fakultatif = isFakultatif(train);
       const baseline = historyForDate(historyRows, train.id, dateStr);
-      const matching = activeRules.filter((r) => {
-        const k = kaKey(r.ka_no);
-        return k && (k === dep || k === arr);
-      });
+      const matching = activeRules.filter((r) => kaKey(r.ka_no) === key);
 
       const baselineFormation = baseline?.formation || train.original_formation;
       let plannedFormation = baselineFormation;
-      let status = "JALAN";
+      // KA reguler jalan setiap hari; KA fakultatif (nomor berakhiran F) hanya jalan bila ditetapkan dokumen.
+      let status = fakultatif ? "TIDAK_JALAN" : "JALAN";
       const sources = [];
       const changes = [];
       const addSource = (source) => {
@@ -122,13 +129,14 @@ export function buildDayFromContext(dateStr, context) {
         if (rule.sf_after) plannedFormation = rule.sf_after;
         else if (Array.isArray(rule.operations_json) && rule.operations_json.length) plannedFormation = applyFormationOperations(plannedFormation, rule.operations_json);
         if (rule.status_action === "BATAL") status = "BATAL";
-        if (rule.status_action === "JALAN") status = "JALAN";
+        else if (rule.status_action === "JALAN" || fakultatif) status = "JALAN";
         addSource(`${rule.doc_type}/${rule.doc_number || "?"}${rule.clause ? ` ${rule.clause}` : ""}`);
         changes.push(...operationSummary(rule.operations_json));
+        if (fakultatif && status === "JALAN") changes.push("KA fakultatif dijalankan");
         if (rule.inherit_from_ka) changes.push(`Ikuti kedatangan KA ${rule.inherit_from_ka}`);
       }
 
-      const snapshot = snapshotForDate(snapshots, dateStr, dep, arr);
+      const snapshot = snapshotForDate(snapshots, dateStr, key, key);
       const realization = snapshot ? {
         status: snapshot.status, formation: snapshot.realized_formation, source: snapshot.source, notes: snapshot.notes, persistent: false,
       } : baseline ? {
@@ -146,12 +154,14 @@ export function buildDayFromContext(dateStr, context) {
       const buckets = sourceBuckets(sources);
 
       return {
-        id: train.id, isAdditional: false, kaArrival: train.ka_arrival, kaDeparture: train.ka_departure, name: train.name, arrivalName: train.arrival_name || null,
-        arrivalFormation: train.arrival_formation || null,
-        station: train.station, stabling: train.stabling, route: train.route, originalFormation: train.original_formation,
-        persistentFormation: baselineFormation, plannedFormation, status, sourceNote: train.source_note, modified,
-        persistentModified, temporaryModified, persistentStartedToday, sources, ...buckets, changes,
-        keterangan: changes.length ? changes.join(" · ") : (baseline && !isBaselineSource(baseline.source) ? `Realisasi berlaku: ${baseline.source}` : "Normal / master"),
+        id: train.id, isAdditional: false, kaNo: train.ka_no, direction: train.direction, pairKa: train.pair_ka || null,
+        fakultatif, name: train.name, station: train.station, stabling: train.stabling, route: train.route,
+        originalFormation: train.original_formation, persistentFormation: baselineFormation, plannedFormation, status,
+        sourceNote: train.source_note, modified, persistentModified, temporaryModified, persistentStartedToday,
+        sources, ...buckets, changes,
+        keterangan: changes.length ? changes.join(" · ")
+          : (baseline && !isBaselineSource(baseline.source) ? `Realisasi berlaku: ${baseline.source}`
+          : fakultatif ? "Fakultatif · jalan jika ditetapkan JOP/WAM/PO" : "Normal / master"),
         realization,
       };
     });
@@ -166,7 +176,7 @@ export function buildDayFromContext(dateStr, context) {
       const sources = [source];
       const buckets = sourceBuckets(sources);
       return {
-        id: `ADD-${s.id}`, isAdditional: true, kaArrival: "—", kaDeparture: s.ka_no, name: s.train_name || "KA Tambahan",
+        id: `ADD-${s.id}`, isAdditional: true, kaNo: s.ka_no, direction: "TAMBAHAN", pairKa: null, fakultatif: false, name: s.train_name || "KA Tambahan",
         station: s.station || (s.route ? String(s.route).split("-")[0] : "GMR"), stabling: "DAO", route: s.route,
         originalFormation: s.formation || "—", persistentFormation: s.formation || "—", plannedFormation: s.formation || "—",
         status: s.status || "JALAN", sourceNote: source, modified: true, persistentModified: false, temporaryModified: true,
@@ -190,18 +200,20 @@ export function buildCalendarFromContext(fromDate, days, context) {
   for (let i = 0; i < days; i++) {
     const date = addDays(fromDate, i);
     const trains = buildDayFromContext(date, context);
-    const notable = trains.filter((t) => t.temporaryModified || t.persistentStartedToday || t.isAdditional || t.status === "BATAL");
+    const notable = trains.filter((t) => t.temporaryModified || t.persistentStartedToday || t.isAdditional || t.status === "BATAL" || (t.fakultatif && t.status === "JALAN"));
     out.push({
       date,
       total: trains.length,
       jalan: trains.filter((t) => t.status === "JALAN").length,
       batal: trains.filter((t) => t.status === "BATAL").length,
+      tidakJalan: trains.filter((t) => t.status === "TIDAK_JALAN").length,
+      fakultatifJalan: trains.filter((t) => t.fakultatif && t.status === "JALAN").length,
       modified: trains.filter((t) => t.modified).length,
       temporaryModified: trains.filter((t) => t.temporaryModified).length,
       persistentModified: trains.filter((t) => t.persistentModified).length,
       additional: trains.filter((t) => t.isAdditional).length,
       changes: notable.map((t) => ({
-        ka: t.kaDeparture, arrivalKa: t.kaArrival, name: t.name, route: t.route, status: t.status,
+        ka: t.kaNo, direction: t.direction, pairKa: t.pairKa, fakultatif: t.fakultatif, name: t.name, route: t.route, status: t.status,
         formation: t.plannedFormation, persistentFormation: t.persistentFormation, originalFormation: t.originalFormation,
         sources: t.sources, temporary: t.temporaryModified, persistentStartedToday: t.persistentStartedToday,
         isAdditional: t.isAdditional, keterangan: t.keterangan,

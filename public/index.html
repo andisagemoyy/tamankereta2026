@@ -31,14 +31,14 @@
     <button data-view="dashboard" class="active">Hari Operasi</button>
     <button data-view="calendar">31 Hari</button>
     <button data-view="trains">Master KA DAO</button>
-    <button data-view="documents">OMR / JOP / WAM</button>
+    <button data-view="documents">OMR / JOP / WAM / PO</button>
     <button data-view="realization">Realisasi</button>
   </nav>
 
   <main class="page">
     <section id="view-dashboard" class="view active">
       <div class="title-row">
-        <div><h2>Hari Operasi</h2><p>Formasi DAO hari ini: realisasi persistent + perubahan OMR/JOP/WAM yang berlaku pada tanggal terpilih.</p></div>
+        <div><h2>Hari Operasi</h2><p>Formasi DAO hari ini: realisasi persistent + perubahan OMR/JOP/WAM/PO yang berlaku pada tanggal terpilih. KA fakultatif (nomor berakhiran F) hanya jalan bila ditetapkan dokumen.</p></div>
         <div class="date-nav" aria-label="Navigasi tanggal operasi">
           <button id="prevDay" class="date-btn" type="button" title="Hari sebelumnya">←</button>
           <button id="todayDay" class="today-btn" type="button">Hari Ini</button>
@@ -49,6 +49,7 @@
       <div id="dayHuman" class="operation-date"></div>
       <div id="summaryCards" class="cards"></div>
       <div class="panel notice-panel"><strong>Filter aktif:</strong> hanya rangkaian stabling <b>DAO</b>. <span id="stationNote"></span></div>
+      <div class="dir-filter" id="dayFilter"><button data-f="ALL" class="active">Semua</button><button data-f="DATANG">Datang</button><button data-f="BERANGKAT">Berangkat</button><button data-f="FAKULTATIF">Fakultatif</button><button data-f="CHANGED">Ada perubahan</button></div>
       <div class="panel table-panel"><div id="dayLoading" class="loading">Memuat operasi…</div><div id="dayTable"></div></div>
     </section>
 
@@ -58,24 +59,24 @@
         <div class="date-control"><label>Mulai</label><input id="calendarStart" type="date" /></div>
       </div>
       <div id="calendarGrid" class="calendar-grid"></div>
-      <div class="panel table-panel calendar-events-panel"><h3>Rule / Perubahan yang masuk dalam 31 hari</h3><p class="hint">JOP/OMR/WAM bertanggal tertentu akan muncul di sini. Perubahan open-ended masuk sebagai realisasi berlaku mulai tanggal efektif dan tetap dihitung pada hari-hari berikutnya.</p><div id="calendarChangesTable"></div></div>
+      <div class="panel table-panel calendar-events-panel"><h3>Rule / Perubahan yang masuk dalam 31 hari</h3><p class="hint">JOP/OMR/WAM/PO bertanggal tertentu dan KA fakultatif yang dijalankan akan muncul di sini. Perubahan open-ended masuk sebagai realisasi berlaku mulai tanggal efektif dan tetap dihitung pada hari-hari berikutnya.</p><div id="calendarChangesTable"></div></div>
     </section>
 
     <section id="view-trains" class="view">
-      <div class="title-row"><div><h2>Master KA Stabling DAO</h2><p>KA datang ganjil → stabling DAO → KA berangkat genap. Realisasi berlaku terus sampai ada perubahan baru.</p></div><span class="pill" id="trainCount">GAPEKA 2026</span></div>
+      <div class="title-row"><div><h2>Master KA Stabling DAO</h2><p>KA datang dan KA berangkat dicatat terpisah (satu baris = satu nomor KA). Realisasi berlaku terus sampai ada perubahan baru. Nomor berakhiran F = fakultatif.</p></div><span class="pill" id="trainCount">GAPEKA 2026</span></div>
       <div class="panel table-panel"><div id="trainTable"></div></div>
     </section>
 
     <section id="view-documents" class="view">
-      <div class="title-row"><div><h2>OMR / JOP / WAM</h2><p>Dokumen otomatis difilter: hanya DAOP 1 + KA stabling DAO. KA DAOP 1 non-DAO diabaikan.</p></div></div>
+      <div class="title-row"><div><h2>OMR / JOP / WAM / PO</h2><p>Dokumen otomatis difilter: hanya DAOP 1 + 52 KA stabling DAO. KA lain di dokumen diabaikan.</p></div></div>
       <div class="split">
         <form id="docForm" class="panel form-panel">
           <h3>Upload dokumen baru</h3>
           <label>PDF / TXT <small>maks. 5 MB; PDF harus memiliki text layer</small></label>
           <input type="file" id="docFile" accept=".pdf,.txt,text/plain,application/pdf" />
           <div class="or"><span>atau</span></div>
-          <label>Tempel teks OMR/JOP/WAM</label>
-          <textarea id="docText" placeholder="Tempel isi OMR/JOP/WAM di sini…"></textarea>
+          <label>Tempel teks OMR/JOP/WAM/PO</label>
+          <textarea id="docText" placeholder="Tempel isi OMR/JOP/WAM/PO di sini…"></textarea>
           <button type="submit" class="primary">Parse & Filter DAO</button>
           <p class="hint">DAOP 1 hanya aktif jika KA ada pada master stabling DAO. KA tambahan dari WAM/JOP disimpan otomatis sebagai draft dan aktif setelah validasi admin.</p>
         </form>
@@ -92,7 +93,7 @@
       <div class="title-row"><div><h2>Input Realisasi</h2><p>Catat hasil aktual setelah operasi berlangsung tanpa mengubah stamformasi asli.</p></div></div>
       <form id="snapshotForm" class="panel inline-form">
         <label>Tanggal<input id="snapDate" type="date" required /></label>
-        <label>KA<input id="snapKa" placeholder="contoh 138B" required /></label>
+        <label>KA<input id="snapKa" placeholder="contoh R138" required /></label>
         <label>Status<select id="snapStatus"><option>JALAN</option><option>BATAL</option></select></label>
         <label class="wide">Realisasi Stamformasi<input id="snapFormation" placeholder="contoh 2K1.Panoramic-7K1SS-1M1-1P" /></label>
         <label>Sumber<input id="snapSource" placeholder="Pantauan / laporan" /></label>

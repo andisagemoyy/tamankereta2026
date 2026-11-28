@@ -4,9 +4,12 @@ import { readFile } from "node:fs/promises";
 import { applyFormationOperations, classifyRuleForDao, parseDateSpec, parseDocumentText } from "../netlify/lib/parser.mjs";
 
 const master = [
-  { id: 10, ka_arrival: "31", ka_departure: "138B", stabling: "DAO" },
-  { id: 2, ka_arrival: "25", ka_departure: "26", stabling: "DAO" },
-  { id: 8, ka_arrival: "3B", ka_departure: "2B", stabling: "DAO" },
+  { id: 9, ka_no: "31", direction: "DATANG", stabling: "DAO" },
+  { id: 10, ka_no: "138B", direction: "BERANGKAT", stabling: "DAO" },
+  { id: 1, ka_no: "25", direction: "DATANG", stabling: "DAO" },
+  { id: 2, ka_no: "26", direction: "BERANGKAT", stabling: "DAO" },
+  { id: 7, ka_no: "3B", direction: "DATANG", stabling: "DAO" },
+  { id: 8, ka_no: "2B", direction: "BERANGKAT", stabling: "DAO" },
 ];
 
 test("JOP/92: DAOP 1 KA 138B lolos filter DAO, DAOP 2 tetap external", async () => {
@@ -103,7 +106,7 @@ import { buildCalendarFromContext, buildDayFromContext, isRuleActiveOn } from ".
 test("calendar engine: JOP/92 SINGLE_DATE mengubah KA 138B tepat 11 Sep 2026", () => {
   const context = {
     trains: [{
-      id: 10, ka_arrival: "31", ka_departure: "138B", name: "Parahyangan",
+      id: 10, ka_no: "138B", direction: "BERANGKAT", name: "Parahyangan",
       station: "GMR", stabling: "DAO", route: "GMR-BD",
       original_formation: "8K1SS-1M1-1P", active: true,
     }],
@@ -132,7 +135,7 @@ test("calendar engine: JOP/92 SINGLE_DATE mengubah KA 138B tepat 11 Sep 2026", (
 
 test("calendar engine: realisasi OMR persistent tetap ditandai dan berlaku di hari berikutnya", () => {
   const context = {
-    trains: [{ id: 5, ka_arrival:"19", ka_departure:"20A", name:"Argo Muria", station:"GMR", stabling:"DAO", route:"GMR-SMT", original_formation:"9K1NI-1M1-1P", active:true }],
+    trains: [{ id: 5, ka_no: "20A", direction: "BERANGKAT", name:"Argo Muria", station:"GMR", stabling:"DAO", route:"GMR-SMT", original_formation:"9K1NI-1M1-1P", active:true }],
     historyRows: [{ id: 5, train_id:5, effective_start:"2025-06-15", effective_end:null, formation:"9K1(SSNG)-1M1-1P", source:"OMR/33", notes:"OMR/33" }],
     rules: [], snapshots: [], additionalServices: [],
   };
@@ -152,7 +155,7 @@ test("isRuleActiveOn tidak membuat SINGLE_DATE bocor ke tanggal berikutnya", () 
 
 test("31 hari memunculkan JOP/92 sebagai perubahan tanggal 11 Sep", () => {
   const context = {
-    trains: [{ id:10, ka_arrival:"31", ka_departure:"138B", name:"Parahyangan", station:"GMR", stabling:"DAO", route:"GMR-BD", original_formation:"8K1SS-1M1-1P", active:true }],
+    trains: [{ id:10, ka_no: "138B", direction: "BERANGKAT", name:"Parahyangan", station:"GMR", stabling:"DAO", route:"GMR-BD", original_formation:"8K1SS-1M1-1P", active:true }],
     historyRows: [{ id:1, train_id:10, effective_start:"2026-09-10", effective_end:null, formation:"1K1WIS Priority-8K1SS-1M1-1P", source:"OMR/34" }],
     rules: [{ id:92, approved:true, materialized:false, scope:"ACTIVE_DAO_RULE", validity_mode:"SINGLE_DATE", effective_start:"2026-09-11", effective_end:"2026-09-11", explicit_dates_json:["2026-09-11"], ka_no:"138B", sf_after:"2K1.Panoramic-7K1SS-1M1-1P", operations_json:[], doc_type:"JOP", doc_number:"92", clause:"2.a" }],
     snapshots: [], additionalServices: [],
@@ -171,7 +174,7 @@ test("GAPEKA 2026: sumber BASELINE/* tidak dihitung sebagai perubahan", async ()
   assert.equal(isBaselineSource("-"), true);
   assert.equal(isBaselineSource("OMR/12"), false);
   const day = buildDayFromContext("2026-12-15", {
-    trains: [{ id: 1, ka_arrival: "1", ka_departure: "2", name: "Uji", station: "GMR", stabling: "DAO", original_formation: "8K1-1M1-1P", active: true }],
+    trains: [{ id: 1, ka_no: "2", direction: "BERANGKAT", name: "Uji", station: "GMR", stabling: "DAO", original_formation: "8K1-1M1-1P", active: true }],
     historyRows: [{ id: 1, train_id: 1, effective_start: "2026-12-01", effective_end: null, formation: "8K1-1M1-1P", source: "BASELINE/GAPEKA2026" }],
   });
   assert.equal(day[0].modified, false);
@@ -180,7 +183,7 @@ test("GAPEKA 2026: sumber BASELINE/* tidak dihitung sebagai perubahan", async ()
 });
 
 test("GAPEKA 2026: 'KA 138' dan 'KA R138' sama-sama cocok dengan master R138", () => {
-  const master2026 = [{ id: 8, ka_arrival: "R41", ka_departure: "R138", stabling: "DAO" }];
+  const master2026 = [{ id: 7, ka_no: "R41", direction: "DATANG", stabling: "DAO" }, { id: 8, ka_no: "R138", direction: "BERANGKAT", stabling: "DAO" }];
   for (const nomor of ["138", "r138", "R138"]) {
     const parsed = parseDocumentText(`jop/12 05/12-'26 1000
 2. pengaturan stamformasi:
@@ -197,7 +200,7 @@ test("GAPEKA 2026: 'KA 138' dan 'KA R138' sama-sama cocok dengan master R138", (
 });
 
 test("GAPEKA 2026: operasi 'pada KA R41' ikut terfilter DAO; KA non-master diabaikan", () => {
-  const master2026 = [{ id: 8, ka_arrival: "R41", ka_departure: "R138", stabling: "DAO" }];
+  const master2026 = [{ id: 7, ka_no: "R41", direction: "DATANG", stabling: "DAO" }, { id: 8, ka_no: "R138", direction: "BERANGKAT", stabling: "DAO" }];
   const parsed = parseDocumentText(`omr/5 02/12-'26 0900
 2. a. manager operasi daop 1 jak
       mulai tanggal 3 desember 2026
@@ -210,21 +213,93 @@ test("GAPEKA 2026: operasi 'pada KA R41' ikut terfilter DAO; KA non-master diaba
   assert.equal(parsed.rules.find((r) => r.kaNo === "R41").validityMode, "OPEN_ENDED");
 });
 
-test("GAPEKA 2026: rule & snapshot tanpa R diterapkan ke master ber-R", async () => {
-  const { buildDayFromContext } = await import("../netlify/lib/calendar-engine.mjs");
+test("GAPEKA 2026: rule & snapshot tanpa R hanya mengubah KA itu sendiri (datang/berangkat terpisah)", async () => {
   const ctx = {
-    trains: [{ id: 8, ka_arrival: "R41", ka_departure: "R138", name: "Parahyangan", arrival_name: "Pandalungan", station: "GMR", stabling: "DAO",
-      arrival_formation: "8K1SS-1M1-1P-1B/BP", original_formation: "8K1SS-1M1-1P", active: true }],
-    historyRows: [{ id: 1, train_id: 8, effective_start: "2026-12-01", effective_end: null, formation: "8K1SS-1M1-1P", source: "BASELINE/GAPEKA2026" }],
+    trains: [
+      { id: 7, ka_no: "R41", direction: "DATANG", pair_ka: "R138", name: "Pandalungan", station: "GMR", stabling: "DAO", original_formation: "8K1SS-1M1-1P-1B/BP", active: true },
+      { id: 8, ka_no: "R138", direction: "BERANGKAT", pair_ka: "R41", name: "Parahyangan", station: "GMR", stabling: "DAO", original_formation: "8K1SS-1M1-1P", active: true },
+    ],
+    historyRows: [
+      { id: 1, train_id: 7, effective_start: "2026-12-01", effective_end: null, formation: "8K1SS-1M1-1P-1B/BP", source: "BASELINE/GAPEKA2026" },
+      { id: 2, train_id: 8, effective_start: "2026-12-01", effective_end: null, formation: "8K1SS-1M1-1P", source: "BASELINE/GAPEKA2026" },
+    ],
     rules: [{ id: 1, scope: "ACTIVE_DAO_RULE", approved: true, materialized: false, ka_no: "138", validity_mode: "SINGLE_DATE",
       effective_start: "2026-12-10", effective_end: "2026-12-10", sf_after: "9K1SS-1M1-1P", operations_json: [], doc_type: "JOP", doc_number: "12", clause: "2.a" }],
     snapshots: [{ snapshot_date: "2026-12-10", ka_no: "138", status: "JALAN", realized_formation: "9K1SS-1M1-1P", source: "Pantauan" }],
   };
-  const d10 = buildDayFromContext("2026-12-10", ctx)[0];
-  assert.equal(d10.plannedFormation, "9K1SS-1M1-1P");
-  assert.equal(d10.realization.source, "Pantauan");
-  assert.equal(d10.arrivalFormation, "8K1SS-1M1-1P-1B/BP");
-  const d11 = buildDayFromContext("2026-12-11", ctx)[0];
-  assert.equal(d11.plannedFormation, "8K1SS-1M1-1P");
-  assert.equal(d11.modified, false);
+  const [dtg, brk] = buildDayFromContext("2026-12-10", ctx);
+  assert.equal(brk.kaNo, "R138");
+  assert.equal(brk.plannedFormation, "9K1SS-1M1-1P");
+  assert.equal(brk.realization.source, "Pantauan");
+  assert.equal(dtg.kaNo, "R41");
+  assert.equal(dtg.plannedFormation, "8K1SS-1M1-1P-1B/BP");
+  assert.equal(dtg.modified, false);
+  const brk11 = buildDayFromContext("2026-12-11", ctx)[1];
+  assert.equal(brk11.plannedFormation, "8K1SS-1M1-1P");
+  assert.equal(brk11.modified, false);
+});
+
+test("JOP/178 (format asli): plb, manajer daop 2, lepas+tambahkan satu baris, filter DAO", async () => {
+  const text = await readFile(new URL("../samples/JOP_178_GAPEKA2025.txt", import.meta.url), "utf8");
+  const parsed = parseDocumentText(text);
+  assert.equal(parsed.docType, "JOP");
+  assert.equal(parsed.docNumber, "178");
+  assert.equal(parsed.rules.length, 2);
+  const [a, b] = parsed.rules;
+  assert.equal(a.kaNo, "138B");
+  assert.equal(a.daopOwner, "1");
+  assert.equal(a.effectiveStart, "2026-11-21");
+  assert.equal(a.sfAfter, "1k1.panoramic-1k1.priority-7k1ss-1m1-1p");
+  assert.deepEqual(a.operations.map((o) => `${o.action}:${o.raw}`), ["REMOVE:1k1.ss", "ADD:1k1.panoramic tm f"]);
+  assert.equal(classifyRuleForDao(a, master).scope, "ACTIVE_DAO_RULE");
+  assert.equal(b.kaNo, "137B");
+  assert.equal(b.daopOwner, "2");
+  assert.equal(b.inheritFromKa, "138B");
+  assert.equal(classifyRuleForDao(b, master).scope, "EXTERNAL_DEPENDENCY");
+  // Dengan master GAPEKA 2026 (R138 dst.), 138B bukan KA stabling DAO → diabaikan.
+  assert.equal(classifyRuleForDao(a, [{ id: 8, ka_no: "R138", direction: "BERANGKAT", stabling: "DAO" }]).scope, "IGNORED_NON_DAO");
+});
+
+test("Operasi 'tm f' (pakai spasi) tetap terbaca saat menghitung SF", () => {
+  assert.equal(applyFormationOperations("1K1.PRIORITY-8K1SS-1M1-1P", [{ action: "REMOVE", raw: "1k1.ss" }, { action: "ADD", raw: "1k1.panoramic tm f" }]),
+    "1K1.PRIORITY-7K1SS-1k1.panoramic-1M1-1P");
+});
+
+test("KA fakultatif (F): tidak jalan tanpa dokumen, jalan hanya pada tanggal JOP", () => {
+  const parsed = parseDocumentText(`jop/20 05/12-'26 1000
+2. a. manager operasi daop 1 jak
+      tanggal 24 desember 2026
+      jalankan ka r80f (gajayana fakultatif) relasi gmr-ml
+      stamformasi 8k1(ng)-1m1-1p
+3. demikian.`);
+  assert.equal(parsed.rules[0].kaNo, "R80F");
+  assert.equal(parsed.rules[0].statusAction, "JALAN");
+  const ctx = {
+    trains: [
+      { id: 1, ka_no: "R80F", direction: "BERANGKAT", name: "Gajayana Fakultatif", station: "GMR", stabling: "DAO", service_type: "FAKULTATIF", original_formation: "8K1(NG)-1M1-1P", active: true },
+      { id: 2, ka_no: "R54", direction: "BERANGKAT", name: "Brawijaya", station: "GMR", stabling: "DAO", original_formation: "8K1NI-1M1-1P", active: true },
+    ],
+    rules: [{ id: 1, scope: "ACTIVE_DAO_RULE", approved: true, materialized: false, ka_no: "80F", validity_mode: "SINGLE_DATE",
+      effective_start: "2026-12-24", effective_end: "2026-12-24", status_action: "JALAN", operations_json: [], doc_type: "JOP", doc_number: "20", clause: "2.a" }],
+  };
+  const d23 = buildDayFromContext("2026-12-23", ctx);
+  assert.equal(d23[0].status, "TIDAK_JALAN");
+  assert.equal(d23[1].status, "JALAN");
+  const d24 = buildDayFromContext("2026-12-24", ctx);
+  assert.equal(d24[0].status, "JALAN");
+  assert.ok(d24[0].jopSources[0].startsWith("JOP/20"));
+  const cal = buildCalendarFromContext("2026-12-23", 3, ctx);
+  assert.deepEqual(cal.map((c) => c.fakultatifJalan), [0, 1, 0]);
+  assert.equal(cal[1].changes[0].ka, "R80F");
+});
+
+test("Dokumen PO dikenali", () => {
+  const parsed = parseDocumentText(`po/7 01/12-'26 0800
+2. a. manager operasi daop 1 jak
+      tanggal 2 desember 2026
+      ka r54 (brawijaya) relasi gmr-ml dibatalkan
+3. demikian.`);
+  assert.equal(parsed.docType, "PO");
+  assert.equal(parsed.rules[0].kaNo, "R54");
+  assert.equal(parsed.rules[0].statusAction, "BATAL");
 });

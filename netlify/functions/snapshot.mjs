@@ -16,7 +16,7 @@ export default async (req) => {
     const allowed = await db().query(`
       SELECT 1 FROM trains
       WHERE active=TRUE AND stabling='DAO'
-        AND (${sqlKaKey("ka_arrival")}=$1 OR ${sqlKaKey("ka_departure")}=$1)
+        AND ${sqlKaKey("ka_no")}=$1
       UNION ALL
       SELECT 1 FROM additional_services
       WHERE approved=TRUE AND active=TRUE AND stabling='DAO' AND ${sqlKaKey("ka_no")}=$1
