@@ -54,7 +54,7 @@ function setView(name) {
   $$(".view").forEach((v) => v.classList.toggle("active", v.id === `view-${name}`));
   $$(".tabs button").forEach((b) => b.classList.toggle("active", b.dataset.view === name));
   if (name === "trains") loadTrains();
-  if (name === "documents") loadDocuments();
+  if (name === "documents") { loadDocuments(); if (state.session && !$("#manualRows").children.length) addManualRow().catch(() => {}); }
   if (name === "calendar") loadCalendar();
   window.scrollTo({ top: 0 });
 }
@@ -237,6 +237,7 @@ const scopeText = {
   ADDITIONAL_DAO_RULE: "KA tambahan stabling DAO",
   REVIEW_ADDITIONAL_DAO: "KA tambahan, perlu konfirmasi",
   IGNORED_NON_DAO: "Diabaikan, bukan KA stabling DAO",
+  IGNORED_ARRIVAL: "Diabaikan, KA datang (ganjil)",
   EXTERNAL_DEPENDENCY: "Diabaikan, instruksi DAOP lain",
 };
 const statusDoc = { REVIEW: "Menunggu diterapkan", APPROVED: "Sudah diterapkan" };
@@ -268,7 +269,7 @@ function renderReview(payload) {
   const applied = doc.status === "APPROVED";
   const used = (r) => ["ACTIVE_DAO_RULE", "ADDITIONAL_DAO_RULE", "REVIEW_ADDITIONAL_DAO"].includes(r.scope);
   const nUse = rules.filter((r) => ["ACTIVE_DAO_RULE", "ADDITIONAL_DAO_RULE"].includes(r.scope)).length;
-  const nSkip = rules.filter((r) => ["IGNORED_NON_DAO", "EXTERNAL_DEPENDENCY"].includes(r.scope)).length;
+  const nSkip = rules.filter((r) => ["IGNORED_NON_DAO", "IGNORED_ARRIVAL", "EXTERNAL_DEPENDENCY"].includes(r.scope)).length;
   const period = (r) => `${fmtDate(r.effective_start)}${r.validity_mode === "OPEN_ENDED" ? " dan seterusnya" : r.effective_end && isoOf(r.effective_end) !== isoOf(r.effective_start) ? ` sampai ${fmtDate(r.effective_end)}` : ""}`;
   const dateEditor = (r) => `<form class="date-edit" data-rule="${r.id}">
       <label class="field">Berlaku<select name="mode">${["SINGLE_DATE", "DATE_RANGE", "OPEN_ENDED"].map((m) => `<option value="${m}"${(r.validity_mode === m || (m === "SINGLE_DATE" && !["DATE_RANGE", "OPEN_ENDED"].includes(r.validity_mode))) ? " selected" : ""}>${modeText[m]}</option>`).join("")}</select></label>
@@ -361,6 +362,66 @@ async function approveLastDocument() {
   }
 }
 
+/* ---------- Input manual ---------- */
+let masterCache = null;
+async function masterTrains() {
+  if (!masterCache) masterCache = (await api("/api/trains")).trains;
+  return masterCache;
+}
+function rowHTML(trains, n) {
+  const opts = trains.filter((t) => t.direction === "BERANGKAT").map((t) => `<option value="${esc(t.ka_no)}">${esc(t.ka_no)} ${esc(t.name)} (${esc(t.route || "")}, datang dari ${esc(t.pair_ka || "—")})</option>`).join("");
+  const today0 = $("#dayDate").value || today();
+  return `<fieldset class="mrow" data-n="${n}">
+    <legend>KA ${n}</legend>
+    <label class="field ka-field">KA<select name="ka" required><option value="">Pilih KA…</option>${opts}</select></label>
+    <label class="field">Dari tanggal<input type="date" name="start" value="${today0}" required /></label>
+    <label class="field end-f">Sampai tanggal<input type="date" name="end" value="${today0}" /></label>
+    <label class="check"><input type="checkbox" name="open" /> Seterusnya</label>
+    <label class="field">Status<select name="status"><option value="">Tidak berubah</option><option value="JALAN">Jalan</option><option value="BATAL">Batal</option></select></label>
+    <label class="field sf-f">Stamformasi baru <small class="sf-now">kosongkan jika tidak berubah</small><input name="sf" placeholder="contoh 4K1NG-4K3SS-1M1-1P" autocapitalize="characters" spellcheck="false" /></label>
+    <button type="button" class="link-btn remove-row">Hapus baris</button>
+  </fieldset>`;
+}
+async function addManualRow() {
+  const trains = await masterTrains();
+  const box = $("#manualRows");
+  const n = box.children.length + 1;
+  box.insertAdjacentHTML("beforeend", rowHTML(trains, n));
+  const row = box.lastElementChild;
+  const sync = () => {
+    const t = trains.find((x) => x.ka_no === row.elements.ka.value);
+    row.querySelector(".sf-now").textContent = t ? `sekarang ${t.current_realized_formation || t.original_formation}` : "kosongkan jika tidak berubah";
+    row.querySelector(".end-f").hidden = row.elements.open.checked;
+    if (row.elements.end.value < row.elements.start.value) row.elements.end.value = row.elements.start.value;
+  };
+  ["change", "input"].forEach((ev) => row.addEventListener(ev, sync));
+  row.querySelector(".remove-row").addEventListener("click", () => { row.remove(); $$("#manualRows .mrow legend").forEach((l, i) => { l.textContent = `KA ${i + 1}`; }); });
+  sync();
+}
+$("#addRow").addEventListener("click", addManualRow);
+$("#manualForm").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  if (!state.session) return openLogin();
+  const entries = [];
+  for (const row of $$("#manualRows .mrow")) {
+    const base = { start: row.elements.start.value, end: row.elements.open.checked ? null : row.elements.end.value, openEnded: row.elements.open.checked, status: row.elements.status.value, sfAfter: row.elements.sf.value };
+    entries.push({ kaNo: row.elements.ka.value, ...base });
+  }
+  const btn = $("#manualSubmit");
+  btn.disabled = true; btn.textContent = "Menyimpan…";
+  try {
+    const d = await api("/api/documents/manual", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ docType: $("#mDocType").value, docNumber: $("#mDocNumber").value, issuedDate: $("#mIssued").value, entries }) });
+    const pushText = d.push?.sent != null ? ` Notifikasi terkirim ke ${d.push.sent} HP.` : "";
+    $("#manualMsg").innerHTML = msg("ok", `${d.document.doc_type}/${d.document.doc_number} diterapkan untuk ${d.approvedRules.length} KA.${pushText}`) + (d.notice ? `<div class="share-row"><span>Sebarkan ke grup:</span>${waButton(d.notice)}</div>` : "");
+    $("#manualRows").innerHTML = ""; $("#mDocNumber").value = ""; $("#mIssued").value = "";
+    masterCache = null;
+    await addManualRow();
+    await Promise.all([loadDocuments(), loadDay(), loadNotices()]);
+  } catch (e) {
+    $("#manualMsg").innerHTML = msg("err", e.message);
+  } finally { btn.disabled = false; btn.textContent = "Simpan & terapkan"; }
+});
+
 /* ---------- Realisasi ---------- */
 $("#snapshotForm").addEventListener("submit", async (ev) => {
   ev.preventDefault();
@@ -382,7 +443,7 @@ function setSession(session) {
   if (session) localStorage.setItem("tk26_session", JSON.stringify(session)); else localStorage.removeItem("tk26_session");
   document.body.classList.toggle("is-admin", Boolean(session));
   $("#adminButton").textContent = session ? "Keluar admin" : "Masuk admin";
-  if ($("#view-documents").classList.contains("active")) loadDocuments();
+  if ($("#view-documents").classList.contains("active")) { loadDocuments(); if (session && !$("#manualRows").children.length) addManualRow().catch(() => {}); }
 }
 function openLogin() {
   $("#loginMsg").innerHTML = "";

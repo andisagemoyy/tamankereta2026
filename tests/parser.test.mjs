@@ -208,9 +208,10 @@ test("GAPEKA 2026: operasi 'pada KA R41' ikut terfilter DAO; KA non-master diaba
       tambahkan 1k1ss pada ka 999 (uji) relasi gmr-bd
 3. demikian.`);
   const scopes = Object.fromEntries(parsed.rules.map((r) => [r.kaNo, classifyRuleForDao(r, master2026).scope]));
-  assert.equal(scopes.R41, "ACTIVE_DAO_RULE");
+  assert.equal(scopes.R41, "IGNORED_ARRIVAL", "KA datang (ganjil) tidak berpengaruh");
   assert.equal(scopes["999"], "IGNORED_NON_DAO");
   assert.equal(parsed.rules.find((r) => r.kaNo === "R41").validityMode, "OPEN_ENDED");
+  assert.equal(classifyRuleForDao({ daopOwner: "1", kaNo: "138" }, master2026).scope, "ACTIVE_DAO_RULE", "KA berangkat (genap) diterapkan");
 });
 
 test("GAPEKA 2026: rule & snapshot tanpa R hanya mengubah KA itu sendiri (datang/berangkat terpisah)", async () => {

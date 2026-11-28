@@ -91,8 +91,24 @@
 
     <section id="view-documents" class="view" aria-labelledby="docHeading">
       <div class="viewhead">
-        <div><h1 id="docHeading">OMR, JOP, WAM, dan PO</h1><p>Dokumen biasanya menyebut banyak KA. Sistem hanya menerapkan instruksi DAOP 1 untuk 52 KA stabling DAO; KA lain otomatis diabaikan.</p></div>
+        <div><h1 id="docHeading">OMR, JOP, WAM, dan PO</h1><p>Dokumen biasanya menyebut banyak KA. Sistem hanya menerapkan instruksi untuk 26 KA berangkat (genap) stabling DAO; KA datang (ganjil) dan KA lain otomatis diabaikan.</p></div>
       </div>
+      <form id="manualForm" class="sheet admin-only manual" novalidate>
+        <h2>Input manual</h2>
+        <p class="hint">Isi sendiri perubahan dari JOP, OMR, WAM, atau PO tanpa menunggu dokumen dibaca otomatis. Dokumen hanya diterapkan ke <b>KA berangkat (genap)</b>; KA datang (ganjil) tidak berpengaruh.</p>
+        <div class="manual-head">
+          <label class="field">Jenis<select id="mDocType"><option>JOP</option><option>OMR</option><option>WAM</option><option>PO</option></select></label>
+          <label class="field">Nomor<input id="mDocNumber" placeholder="163" inputmode="text" required /></label>
+          <label class="field">Tanggal terbit <small>opsional</small><input id="mIssued" type="date" /></label>
+        </div>
+        <div id="manualRows"></div>
+        <div class="manual-actions">
+          <button type="button" class="btn-ghost dark" id="addRow">Tambah KA</button>
+          <button type="submit" class="btn" id="manualSubmit">Simpan &amp; terapkan</button>
+        </div>
+        <div id="manualMsg"></div>
+      </form>
+
       <div class="split">
         <div class="sheet guest-only">
           <h2>Khusus admin</h2>
@@ -100,7 +116,7 @@
           <button type="button" class="btn" data-login>Masuk admin</button>
         </div>
         <form id="docForm" class="sheet admin-only">
-          <h2>Masukkan dokumen</h2>
+          <h2>Baca dari file</h2>
           <label class="field">File PDF atau TXT <small>maksimal 5 MB, PDF harus berisi teks (bukan hasil scan)</small><input type="file" id="docFile" accept=".pdf,.txt,text/plain,application/pdf" /></label>
           <label class="field">Atau tempel isi dokumen<textarea id="docText" rows="9" placeholder="jop/178 19/11-'26 1445 …"></textarea></label>
           <button type="submit" class="btn">Baca dokumen</button>

@@ -357,6 +357,12 @@ export function classifyRuleForDao(rule, masterRows = []) {
   const k = kaKey(rule.kaNo);
   const master = masterRows.find((t) => k && kaKey(t.ka_no ?? t.kaNo) === k && String(t.stabling || "").toUpperCase() === "DAO");
 
+  if (master && String(master.direction || "").toUpperCase() === "DATANG") {
+    return {
+      ...rule, scope: "IGNORED_ARRIVAL", targetKind: "MASTER_DAO_ARRIVAL", masterTrainId: master.id, masterDirection: "DATANG",
+      ignoredReason: "KA datang (ganjil) tidak berpengaruh. Di Taman Kereta, JOP/OMR/WAM/PO hanya diterapkan ke KA berangkat (genap).",
+    };
+  }
   if (master) {
     return { ...rule, scope: "ACTIVE_DAO_RULE", targetKind: "MASTER_DAO", masterTrainId: master.id, masterDirection: master.direction || null, ignoredReason: null };
   }

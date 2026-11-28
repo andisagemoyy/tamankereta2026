@@ -63,7 +63,7 @@ export function listDocuments(state) {
       id: d.id, doc_type: d.doc_type, doc_number: d.doc_number, issued_at: d.issued_at, filename: d.filename,
       status: d.status, created_at: d.created_at, rule_count: rs.length,
       dao_rule_count: count("ACTIVE_DAO_RULE"), additional_rule_count: count("ADDITIONAL_DAO_RULE"),
-      additional_review_count: count("REVIEW_ADDITIONAL_DAO"), ignored_non_dao_count: count("IGNORED_NON_DAO"),
+      additional_review_count: count("REVIEW_ADDITIONAL_DAO"), ignored_non_dao_count: count("IGNORED_NON_DAO") + count("IGNORED_ARRIVAL"), ignored_arrival_count: count("IGNORED_ARRIVAL"),
       external_rule_count: count("EXTERNAL_DEPENDENCY"),
     };
   }).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
@@ -111,7 +111,7 @@ export function addParsedDocument(state, { text, filename = null, blobKey = null
   const count = (scope) => rules.filter((r) => r.scope === scope).length;
   return {
     document, rules, parsed: { ...parsedRaw, rules: classified },
-    counts: { activeDao: count("ACTIVE_DAO_RULE"), additionalDao: count("ADDITIONAL_DAO_RULE"), additionalReview: count("REVIEW_ADDITIONAL_DAO"), ignoredNonDao: count("IGNORED_NON_DAO"), external: count("EXTERNAL_DEPENDENCY") },
+    counts: { activeDao: count("ACTIVE_DAO_RULE"), additionalDao: count("ADDITIONAL_DAO_RULE"), additionalReview: count("REVIEW_ADDITIONAL_DAO"), ignoredNonDao: count("IGNORED_NON_DAO"), ignoredArrival: count("IGNORED_ARRIVAL"), external: count("EXTERNAL_DEPENDENCY") },
   };
 }
 
@@ -182,7 +182,7 @@ export function approveDocument(state, documentId, promoteAdditionalRuleIds = []
     if (String(rule.validity_mode || "").toUpperCase() !== "OPEN_ENDED") continue;
     if ((!rule.sf_after && !(rule.operations_json || []).length) || rule.status_action || !rule.effective_start) continue;
     const train = findMasterTrain(rule.ka_no);
-    if (!train) continue;
+    if (!train || train.direction === "DATANG") continue;
     const start = dateOnly(rule.effective_start);
     const covering = state.history.filter((h) => h.train_id === train.id && dateOnly(h.effective_start) <= start && (!h.effective_end || dateOnly(h.effective_end) >= start));
     const latest = [...covering].sort((a, b) => String(b.effective_start).localeCompare(String(a.effective_start)) || b.id - a.id)[0];
@@ -218,7 +218,7 @@ export function approveDocument(state, documentId, promoteAdditionalRuleIds = []
   }
   return {
     ok: true, approvedRules: approved, persistentUpdates, notice,
-    ignoredRules: docRules.filter((r) => ["IGNORED_NON_DAO", "EXTERNAL_DEPENDENCY", "REVIEW_ADDITIONAL_DAO"].includes(r.scope)).map(({ id, ka_no, scope, ignored_reason }) => ({ id, ka_no, scope, ignored_reason })),
+    ignoredRules: docRules.filter((r) => ["IGNORED_NON_DAO", "IGNORED_ARRIVAL", "EXTERNAL_DEPENDENCY", "REVIEW_ADDITIONAL_DAO"].includes(r.scope)).map(({ id, ka_no, scope, ignored_reason }) => ({ id, ka_no, scope, ignored_reason })),
   };
 }
 
@@ -281,4 +281,57 @@ export function revokeDocument(state, documentId) {
   document.status = "REVIEW";
   document.revoked_at = nowIso();
   return { ok: true, revokedRules: rules.length };
+}
+
+/**
+ * Input manual oleh admin: buat dokumen + instruksi untuk KA master, lalu langsung terapkan.
+ * entries: [{ kaNo, start, end, openEnded, status: "JALAN"|"BATAL"|"", sfAfter }]
+ */
+export function addManualDocument(state, { docType, docNumber, issuedDate, entries }) {
+  const types = ["JOP", "OMR", "WAM", "PO"];
+  if (!types.includes(String(docType).toUpperCase())) return { error: "Pilih jenis dokumen: JOP, OMR, WAM, atau PO.", status: 400 };
+  if (!String(docNumber || "").trim()) return { error: "Nomor dokumen wajib diisi.", status: 400 };
+  if (!Array.isArray(entries) || !entries.length) return { error: "Tambahkan minimal satu KA.", status: 400 };
+  if (issuedDate && !ISO.test(issuedDate)) return { error: "Tanggal terbit tidak valid.", status: 400 };
+
+  const cleaned = [];
+  for (const [i, e] of entries.entries()) {
+    const n = i + 1;
+    const train = findMasterTrain(e.kaNo);
+    if (!train) return { error: `Baris ${n}: KA ${e.kaNo || "?"} bukan KA stabling DAO.`, status: 400 };
+    if (train.direction === "DATANG") return { error: `Baris ${n}: ${train.ka_no} adalah KA datang (ganjil). Dokumen hanya diterapkan ke KA berangkat (genap), misalnya ${train.pair_ka}.`, status: 400 };
+    if (!ISO.test(e.start || "")) return { error: `Baris ${n}: tanggal mulai wajib diisi.`, status: 400 };
+    const open = Boolean(e.openEnded);
+    const end = open ? null : (e.end || e.start);
+    if (!open && (!ISO.test(end) || end < e.start)) return { error: `Baris ${n}: tanggal sampai tidak boleh sebelum tanggal mulai.`, status: 400 };
+    const status = ["JALAN", "BATAL"].includes(String(e.status || "").toUpperCase()) ? String(e.status).toUpperCase() : null;
+    const sfAfter = String(e.sfAfter || "").trim().replace(/\s*[-–]\s*/g, "-").replace(/\s+/g, " ") || null;
+    if (!status && !sfAfter) return { error: `Baris ${n}: isi status (jalan/batal) atau stamformasi baru.`, status: 400 };
+    if (open && status === "BATAL") return { error: `Baris ${n}: KA batal harus punya tanggal sampai.`, status: 400 };
+    cleaned.push({ train, start: e.start, end, open, status, sfAfter });
+  }
+
+  const created = nowIso();
+  const document = {
+    id: nextId(state, "document"), doc_type: String(docType).toUpperCase(), doc_number: String(docNumber).trim(),
+    issued_at: issuedDate ? `${issuedDate}T00:00:00+07:00` : null, filename: null, blob_key: null, text_key: null,
+    references_json: [], status: "REVIEW", created_at: created, manual: true,
+  };
+  state.documents.push(document);
+  for (const [i, c] of cleaned.entries()) {
+    const current = state.history
+      .filter((h) => h.train_id === c.train.id && dateOnly(h.effective_start) <= c.start && (!h.effective_end || dateOnly(h.effective_end) >= c.start))
+      .sort((a, b) => String(b.effective_start).localeCompare(String(a.effective_start)) || b.id - a.id)[0];
+    state.rules.push({
+      id: nextId(state, "rule"), document_id: document.id, clause: `baris ${i + 1}`, scope: "ACTIVE_DAO_RULE", daop_owner: "1",
+      validity_mode: c.open ? "OPEN_ENDED" : c.end === c.start ? "SINGLE_DATE" : "DATE_RANGE",
+      effective_start: c.start, effective_end: c.end, explicit_dates_json: !c.open && c.end === c.start ? [c.start] : [],
+      ka_no: c.train.ka_no, train_name: c.train.name, route: c.train.route,
+      sf_before: c.sfAfter ? (current?.formation || c.train.original_formation) : null, sf_after: c.sfAfter,
+      operations_json: [], status_action: c.status, inherit_from_ka: null, notes: "Input manual admin",
+      confidence: 1, target_kind: "MASTER_DAO", ignored_reason: null, approved: false, materialized: false, created_at: created,
+    });
+  }
+  const applied = approveDocument(state, document.id);
+  return { document, rules: state.rules.filter((r) => r.document_id === document.id), ...applied };
 }

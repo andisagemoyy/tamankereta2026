@@ -253,3 +253,27 @@ body.is-admin .guest-only{display:none!important}
 .date-edit .field{flex:1 1 150px}
 .date-edit .field[hidden]{display:none}
 .link-btn{border:0;background:none;padding:4px 0 0;color:var(--car-k1);font-weight:800;text-decoration:underline;cursor:pointer;font-size:14px}
+
+/* Input manual */
+.manual{margin-bottom:16px}
+.manual-head{display:grid;grid-template-columns:140px minmax(120px,1fr) minmax(160px,1fr);gap:12px}
+.mrow{border:1.5px solid var(--rule);border-radius:var(--r-m);padding:12px 14px 14px;margin:0 0 12px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px 12px;align-items:end}
+.mrow legend{font-weight:900;padding:0 6px}
+.mrow .ka-field{grid-column:span 3}
+.mrow .sf-f{grid-column:span 4}
+.mrow .field[hidden],.mrow .check[hidden]{display:none}
+.check{display:flex;gap:8px;align-items:center;font-weight:700;font-size:14px;min-height:42px}
+.mrow .pair-check{grid-column:span 4}
+.mrow .remove-row{justify-self:end;grid-column:span 2;color:var(--stop)}
+.manual-actions{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+@media (max-width:760px){
+  .manual-head{grid-template-columns:1fr 1fr}
+  .manual-head .field:last-child{grid-column:span 2}
+  .mrow{grid-template-columns:1fr 1fr}
+  .mrow .ka-field,.mrow .sf-f,.mrow .pair-check{grid-column:span 2}
+  .mrow .remove-row{grid-column:span 2;justify-self:start}
+}
+fieldset.mrow{min-width:0}
+.mrow > *,.manual-head > *,.sheet > *{min-width:0}
+.mrow input:not([type=checkbox]),.mrow select,.manual-head input,.manual-head select{width:100%;max-width:100%}
+.check input{width:18px;height:18px;flex:none}

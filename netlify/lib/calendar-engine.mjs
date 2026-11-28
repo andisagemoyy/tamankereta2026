@@ -111,7 +111,9 @@ export function buildDayFromContext(dateStr, context) {
       const key = kaKey(train.ka_no);
       const fakultatif = isFakultatif(train);
       const baseline = historyForDate(historyRows, train.id, dateStr);
-      const matching = activeRules.filter((r) => kaKey(r.ka_no) === key);
+      // Aturan Taman Kereta: dokumen hanya berlaku untuk KA berangkat (genap); KA datang (ganjil) tidak berpengaruh.
+      const isArrival = String(train.direction || "").toUpperCase() === "DATANG";
+      const matching = isArrival ? [] : activeRules.filter((r) => kaKey(r.ka_no) === key);
 
       const baselineFormation = baseline?.formation || train.original_formation;
       let plannedFormation = baselineFormation;
@@ -167,6 +169,17 @@ export function buildDayFromContext(dateStr, context) {
       };
     });
 
+  // KA datang fakultatif mengikuti status KA berangkat pasangannya pada tanggal yang sama.
+  const byKa = new Map(masterRows.map((r) => [kaKey(r.kaNo), r]));
+  for (const row of masterRows) {
+    if (!row.fakultatif || String(row.direction || "").toUpperCase() !== "DATANG") continue;
+    const pair = byKa.get(kaKey(row.pairKa));
+    if (!pair) continue;
+    row.status = pair.status === "JALAN" ? "JALAN" : "TIDAK_JALAN";
+    row.followsPair = true;
+    row.keterangan = row.status === "JALAN" ? `Ikut KA berangkat ${pair.kaNo} yang dijalankan` : `Fakultatif, mengikuti KA berangkat ${pair.kaNo}`;
+  }
+
   const additionalRows = additionalServices
     .filter((s) => s.approved !== false && s.active !== false && String(s.stabling || "").toUpperCase() === "DAO")
     .filter((s) => additionalActiveOn(s, dateStr))
@@ -201,7 +214,7 @@ export function buildCalendarFromContext(fromDate, days, context) {
   for (let i = 0; i < days; i++) {
     const date = addDays(fromDate, i);
     const trains = buildDayFromContext(date, context);
-    const notable = trains.filter((t) => t.temporaryModified || t.persistentStartedToday || t.isAdditional || t.status === "BATAL" || (t.fakultatif && t.status === "JALAN"));
+    const notable = trains.filter((t) => t.temporaryModified || t.persistentStartedToday || t.isAdditional || t.status === "BATAL" || (t.fakultatif && t.status === "JALAN" && !t.followsPair));
     out.push({
       date,
       total: trains.length,
