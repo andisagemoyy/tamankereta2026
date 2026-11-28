@@ -2,118 +2,141 @@
 <html lang="id">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <meta name="theme-color" content="#12365a" />
-  <title>Taman Kereta Jakarta Kota · GAPEKA 2026</title>
-  <link rel="icon" href="https://www.liblogo.com/img-logo/ke5417kb57-kereta-api-logo-kereta-api-indonesia-2020-logo-vector-brand-logo-collection.png" type="image/png" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <meta name="theme-color" content="#1b2422" />
+  <meta name="description" content="Stamformasi dan operasi rangkaian KA stabling Depo Jakarta Kota (DAO), GAPEKA 2026." />
+  <title>Taman Kereta Jakarta Kota — GAPEKA 2026</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800;900&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
-  <header class="station-header">
-    <div class="station-brand">
-      <img class="kai-logo" src="https://www.liblogo.com/img-logo/ke5417kb57-kereta-api-logo-kereta-api-indonesia-2020-logo-vector-brand-logo-collection.png" alt="Logo KAI" title="Kereta Api Indonesia" referrerpolicy="no-referrer" />
-      <div class="rail-icon" aria-hidden="true">
-        <svg viewBox="0 0 64 64"><path d="M18 8h28c7 0 10 5 10 13v20c0 7-4 11-10 12l5 7h-7l-4-6H24l-4 6h-7l5-7C12 52 8 48 8 41V21C8 13 11 8 18 8Zm-1 8c-2 0-3 2-3 5v9h36v-9c0-3-1-5-3-5H17Zm-3 21v4c0 3 2 5 5 5h26c3 0 5-2 5-5v-4H14Zm8 2a4 4 0 1 1 0 8 4 4 0 0 1 0-8Zm20 0a4 4 0 1 1 0 8 4 4 0 0 1 0-8Z"/></svg>
-      </div>
-      <div>
-        <div class="station-kicker">DAOP 1 JAKARTA · DAO · GAPEKA 2026</div>
-        <h1>STASIUN JAKARTA KOTA</h1>
-        <p>TAMAN KERETA · STAMFORMASI & OPERASI RANGKAIAN</p>
-      </div>
-    </div>
-    <div class="header-actions">
-      <span id="apiStatus" class="status-dot">Memeriksa sistem…</span>
-      <button class="ghost" id="adminButton">Admin</button>
+  <header class="bar">
+    <a class="brand" href="/" aria-label="Taman Kereta Jakarta Kota, halaman utama">
+      <span class="kai-logo"><img src="https://www.liblogo.com/img-logo/ke5417kb57-kereta-api-logo-kereta-api-indonesia-2020-logo-vector-brand-logo-collection.png" alt="Logo PT Kereta Api Indonesia" referrerpolicy="no-referrer" onerror="this.parentElement.classList.add('fallback');this.remove()" /><svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true"><rect x="2" y="9" width="10" height="17" rx="2"/><rect x="15" y="9" width="10" height="17" rx="2"/><rect x="28" y="9" width="10" height="17" rx="2"/><path d="M0 31h40v3H0z"/></svg></span>
+      <span class="brand-text"><b>Taman Kereta Jakarta Kota</b><small>Depo DAO, GAPEKA 2026</small></span>
+    </a>
+    <div class="bar-actions">
+      <span id="apiStatus" class="conn" role="status">Menghubungkan…</span>
+      <button class="btn-ghost" id="adminButton" type="button">Masuk admin</button>
     </div>
   </header>
 
-  <nav class="topnav" aria-label="Navigasi utama">
-    <button data-view="dashboard" class="active">Hari Operasi</button>
-    <button data-view="calendar">31 Hari</button>
-    <button data-view="trains">Master KA DAO</button>
-    <button data-view="documents">OMR / JOP / WAM / PO</button>
-    <button data-view="realization">Realisasi</button>
+  <nav class="tabs" aria-label="Menu utama">
+    <button data-view="dashboard" class="active" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Hari ini</button>
+    <button data-view="calendar" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>31 hari</button>
+    <button data-view="trains" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="5" height="9" rx="1"/><rect x="9.5" y="7" width="5" height="9" rx="1"/><rect x="16" y="7" width="5" height="9" rx="1"/><path d="M2 19h20"/></svg>Master KA</button>
+    <button data-view="documents" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></svg>Dokumen</button>
+    <button data-view="realization" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l4 4 10-10"/></svg>Realisasi</button>
   </nav>
 
   <main class="page">
-    <section id="view-dashboard" class="view active">
-      <div class="title-row">
-        <div><h2>Hari Operasi</h2><p>Formasi DAO hari ini: realisasi persistent + perubahan OMR/JOP/WAM/PO yang berlaku pada tanggal terpilih. KA fakultatif (nomor berakhiran F) hanya jalan bila ditetapkan dokumen.</p></div>
-        <div class="date-nav" aria-label="Navigasi tanggal operasi">
-          <button id="prevDay" class="date-btn" type="button" title="Hari sebelumnya">←</button>
-          <button id="todayDay" class="today-btn" type="button">Hari Ini</button>
-          <div class="date-control"><label>Tanggal</label><input id="dayDate" type="date" /></div>
-          <button id="nextDay" class="date-btn" type="button" title="Hari berikutnya">→</button>
+    <section id="view-dashboard" class="view active" aria-labelledby="dayHeading">
+      <div class="dayhead">
+        <div>
+          <h1 id="dayHeading" class="day-title"><span id="dayWeekday">—</span><span id="dayDateText" class="day-date">—</span></h1>
+          <p id="daySummary" class="day-summary">Memuat program operasi…</p>
+        </div>
+        <div class="day-nav">
+          <button id="prevDay" class="icon-btn" type="button" aria-label="Hari sebelumnya"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+          <label class="date-pick"><span class="sr-only">Pilih tanggal</span><input id="dayDate" type="date" /></label>
+          <button id="nextDay" class="icon-btn" type="button" aria-label="Hari berikutnya"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+          <button id="todayDay" class="btn-ghost dark" type="button">Hari ini</button>
         </div>
       </div>
-      <div id="dayHuman" class="operation-date"></div>
-      <div id="summaryCards" class="cards"></div>
-      <div class="panel notice-panel"><strong>Filter aktif:</strong> hanya rangkaian stabling <b>DAO</b>. <span id="stationNote"></span></div>
-      <div class="dir-filter" id="dayFilter"><button data-f="ALL" class="active">Semua</button><button data-f="DATANG">Datang</button><button data-f="BERANGKAT">Berangkat</button><button data-f="FAKULTATIF">Fakultatif</button><button data-f="CHANGED">Ada perubahan</button></div>
-      <div class="panel table-panel"><div id="dayLoading" class="loading">Memuat operasi…</div><div id="dayTable"></div></div>
+
+      <section class="changes" aria-labelledby="changesHeading">
+        <h2 id="changesHeading">Perubahan pada tanggal ini</h2>
+        <div id="changeList"></div>
+      </section>
+
+      <section aria-labelledby="allHeading">
+        <div class="list-head">
+          <h2 id="allHeading">Semua rangkaian</h2>
+          <div class="seg" id="dayFilter" role="group" aria-label="Saring daftar">
+            <button data-f="ALL" class="active" type="button">Semua</button>
+            <button data-f="DATANG" type="button">Datang</button>
+            <button data-f="BERANGKAT" type="button">Berangkat</button>
+            <button data-f="FAKULTATIF" type="button">Fakultatif</button>
+          </div>
+        </div>
+        <div id="dayTable" class="pairs"></div>
+      </section>
+      <details class="legend">
+        <summary>Arti warna gerbong</summary>
+        <div id="legendBody"></div>
+      </details>
     </section>
 
-    <section id="view-calendar" class="view">
-      <div class="title-row">
-        <div><h2>Kalender 31 Hari</h2><p>Ringkasan stamformasi, KA tambahan, dan status jalan/batal satu bulan ke depan.</p></div>
-        <div class="date-control"><label>Mulai</label><input id="calendarStart" type="date" /></div>
+    <section id="view-calendar" class="view" aria-labelledby="calHeading">
+      <div class="viewhead">
+        <div><h1 id="calHeading">31 hari ke depan</h1><p>Hari yang punya rule JOP/OMR/WAM/PO, KA fakultatif dijalankan, atau KA batal ditandai. Ketuk tanggal untuk membuka detailnya.</p></div>
+        <label class="field compact">Mulai <input id="calendarStart" type="date" /></label>
       </div>
-      <div id="calendarGrid" class="calendar-grid"></div>
-      <div class="panel table-panel calendar-events-panel"><h3>Rule / Perubahan yang masuk dalam 31 hari</h3><p class="hint">JOP/OMR/WAM/PO bertanggal tertentu dan KA fakultatif yang dijalankan akan muncul di sini. Perubahan open-ended masuk sebagai realisasi berlaku mulai tanggal efektif dan tetap dihitung pada hari-hari berikutnya.</p><div id="calendarChangesTable"></div></div>
+      <div id="calendarGrid" class="cal"></div>
+      <h2 class="sub">Daftar perubahan</h2>
+      <div id="calendarChangesTable"></div>
     </section>
 
-    <section id="view-trains" class="view">
-      <div class="title-row"><div><h2>Master KA Stabling DAO</h2><p>KA datang dan KA berangkat dicatat terpisah (satu baris = satu nomor KA). Realisasi berlaku terus sampai ada perubahan baru. Nomor berakhiran F = fakultatif.</p></div><span class="pill" id="trainCount">GAPEKA 2026</span></div>
-      <div class="panel table-panel"><div id="trainTable"></div></div>
+    <section id="view-trains" class="view" aria-labelledby="masterHeading">
+      <div class="viewhead">
+        <div><h1 id="masterHeading">Master KA stabling DAO</h1><p>Setiap nomor KA dicatat sendiri, baik datang maupun berangkat. Nomor berakhiran F adalah KA fakultatif yang hanya jalan jika ditetapkan dokumen.</p></div>
+        <span class="count" id="trainCount"></span>
+      </div>
+      <div id="trainTable"></div>
     </section>
 
-    <section id="view-documents" class="view">
-      <div class="title-row"><div><h2>OMR / JOP / WAM / PO</h2><p>Dokumen otomatis difilter: hanya DAOP 1 + 52 KA stabling DAO. KA lain di dokumen diabaikan.</p></div></div>
+    <section id="view-documents" class="view" aria-labelledby="docHeading">
+      <div class="viewhead">
+        <div><h1 id="docHeading">OMR, JOP, WAM, dan PO</h1><p>Dokumen biasanya menyebut banyak KA. Sistem hanya menerapkan instruksi DAOP 1 untuk 52 KA stabling DAO; KA lain otomatis diabaikan.</p></div>
+      </div>
       <div class="split">
-        <form id="docForm" class="panel form-panel">
-          <h3>Upload dokumen baru</h3>
-          <label>PDF / TXT <small>maks. 5 MB; PDF harus memiliki text layer</small></label>
-          <input type="file" id="docFile" accept=".pdf,.txt,text/plain,application/pdf" />
-          <div class="or"><span>atau</span></div>
-          <label>Tempel teks OMR/JOP/WAM/PO</label>
-          <textarea id="docText" placeholder="Tempel isi OMR/JOP/WAM/PO di sini…"></textarea>
-          <button type="submit" class="primary">Parse & Filter DAO</button>
-          <p class="hint">DAOP 1 hanya aktif jika KA ada pada master stabling DAO. KA tambahan dari WAM/JOP disimpan otomatis sebagai draft dan aktif setelah validasi admin.</p>
+        <form id="docForm" class="sheet">
+          <h2>Masukkan dokumen</h2>
+          <label class="field">File PDF atau TXT <small>maksimal 5 MB, PDF harus berisi teks (bukan hasil scan)</small><input type="file" id="docFile" accept=".pdf,.txt,text/plain,application/pdf" /></label>
+          <label class="field">Atau tempel isi dokumen<textarea id="docText" rows="9" placeholder="jop/178 19/11-'26 1445 …"></textarea></label>
+          <button type="submit" class="btn">Baca dokumen</button>
+          <p class="hint">Hasil baca tampil dulu untuk diperiksa. Perubahan baru berlaku setelah admin menekan Terapkan.</p>
         </form>
-        <div class="panel" id="reviewPanel">
-          <h3>Hasil review</h3>
-          <div id="reviewEmpty" class="empty">Belum ada dokumen yang diproses.</div>
+        <div class="sheet" id="reviewPanel">
+          <h2>Hasil baca</h2>
+          <div id="reviewEmpty" class="empty">Belum ada dokumen yang dibaca.</div>
           <div id="reviewContent"></div>
         </div>
       </div>
-      <div class="panel table-panel"><h3>Riwayat dokumen</h3><div id="documentsTable"></div></div>
+      <h2 class="sub">Riwayat dokumen</h2>
+      <div id="documentsTable"></div>
     </section>
 
-    <section id="view-realization" class="view">
-      <div class="title-row"><div><h2>Input Realisasi</h2><p>Catat hasil aktual setelah operasi berlangsung tanpa mengubah stamformasi asli.</p></div></div>
-      <form id="snapshotForm" class="panel inline-form">
-        <label>Tanggal<input id="snapDate" type="date" required /></label>
-        <label>KA<input id="snapKa" placeholder="contoh R138" required /></label>
-        <label>Status<select id="snapStatus"><option>JALAN</option><option>BATAL</option></select></label>
-        <label class="wide">Realisasi Stamformasi<input id="snapFormation" placeholder="contoh 2K1.Panoramic-7K1SS-1M1-1P" /></label>
-        <label>Sumber<input id="snapSource" placeholder="Pantauan / laporan" /></label>
-        <label class="wide">Keterangan<input id="snapNotes" placeholder="Keterangan tambahan" /></label>
-        <button type="submit" class="primary">Simpan Realisasi</button>
+    <section id="view-realization" class="view" aria-labelledby="realHeading">
+      <div class="viewhead">
+        <div><h1 id="realHeading">Catat realisasi</h1><p>Isi stamformasi yang benar-benar dijalankan. Catatan ini tidak mengubah stamformasi master.</p></div>
+      </div>
+      <form id="snapshotForm" class="sheet form-grid">
+        <label class="field">Tanggal<input id="snapDate" type="date" required /></label>
+        <label class="field">Nomor KA<input id="snapKa" placeholder="R138" required /></label>
+        <label class="field">Status<select id="snapStatus"><option>JALAN</option><option>BATAL</option></select></label>
+        <label class="field wide">Stamformasi realisasi<input id="snapFormation" placeholder="2K1PANORAMIC-7K1SS-1M1-1P" /></label>
+        <label class="field">Sumber<input id="snapSource" placeholder="Pantauan PPKA" /></label>
+        <label class="field wide">Keterangan<input id="snapNotes" /></label>
+        <button type="submit" class="btn">Simpan realisasi</button>
       </form>
       <div id="snapMessage"></div>
     </section>
   </main>
 
   <dialog id="adminDialog">
-    <form method="dialog" class="dialog-card" id="adminForm">
-      <div class="dialog-title"><h3>Kunci Admin</h3><button value="cancel" class="x">×</button></div>
-      <p>Kunci ini dikirim hanya ke Function saat melakukan perubahan. Simpan <code>ADMIN_KEY</code> di Netlify Environment Variables.</p>
-      <input id="adminKey" type="password" autocomplete="current-password" placeholder="Masukkan ADMIN_KEY" />
-      <div class="dialog-actions"><button value="cancel" class="ghost">Batal</button><button id="saveAdmin" value="default" class="primary">Simpan sesi</button></div>
+    <form method="dialog" class="dialog" id="adminForm">
+      <h2>Masuk admin</h2>
+      <p>Kunci admin diperlukan untuk membaca dokumen, menerapkan perubahan, dan mencatat realisasi. Kunci hanya disimpan di tab ini.</p>
+      <label class="field">Kunci admin<input id="adminKey" type="password" autocomplete="current-password" /></label>
+      <div class="dialog-actions"><button value="cancel" class="btn-ghost dark" type="submit">Batal</button><button id="saveAdmin" value="default" class="btn" type="submit">Simpan</button></div>
     </form>
   </dialog>
 
-  <footer>STASIUN JAKARTA KOTA · TAMAN KERETA · DAOP 1 JAKARTA · GAPEKA 2026 · v1.0</footer>
+  <footer class="foot">Taman Kereta Jakarta Kota, Depo DAO, DAOP 1 Jakarta. Data GAPEKA 2026.</footer>
   <script src="/app.js" type="module"></script>
 </body>
 </html>

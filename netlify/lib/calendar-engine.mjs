@@ -136,6 +136,7 @@ export function buildDayFromContext(dateStr, context) {
         if (rule.inherit_from_ka) changes.push(`Ikuti kedatangan KA ${rule.inherit_from_ka}`);
       }
 
+      if (status === "BATAL") changes.unshift("KA dibatalkan");
       const snapshot = snapshotForDate(snapshots, dateStr, key, key);
       const realization = snapshot ? {
         status: snapshot.status, formation: snapshot.realized_formation, source: snapshot.source, notes: snapshot.notes, persistent: false,
@@ -159,7 +160,7 @@ export function buildDayFromContext(dateStr, context) {
         originalFormation: train.original_formation, persistentFormation: baselineFormation, plannedFormation, status,
         sourceNote: train.source_note, modified, persistentModified, temporaryModified, persistentStartedToday,
         sources, ...buckets, changes,
-        keterangan: changes.length ? changes.join(" · ")
+        keterangan: changes.length ? changes.join("; ")
           : (baseline && !isBaselineSource(baseline.source) ? `Realisasi berlaku: ${baseline.source}`
           : fakultatif ? "Fakultatif · jalan jika ditetapkan JOP/WAM/PO" : "Normal / master"),
         realization,
