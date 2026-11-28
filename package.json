@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "netlify dev",
     "test": "node --test",
-    "check": "node --check netlify/lib/parser.mjs && node --check netlify/lib/calendar-engine.mjs && node --check netlify/lib/service.mjs && node --check netlify/lib/store.mjs && node --check netlify/lib/http.mjs && node --check public/app.js && node --check public/depot3d.js",
+    "check": "node --check netlify/lib/parser.mjs && node --check netlify/lib/calendar-engine.mjs && node --check netlify/lib/service.mjs && node --check netlify/lib/store.mjs && node --check netlify/lib/http.mjs && node --check public/app.js",
     "build": "npm run check && npm test"
   },
   "dependencies": {
@@ -16,8 +16,7 @@
     "pdf-parse": "^1.1.4"
   },
   "devDependencies": {
-    "netlify-cli": "^27.5.2",
-    "three": "^0.170.0"
+    "netlify-cli": "^27.5.2"
   },
   "engines": {
     "node": ">=22.13.0"

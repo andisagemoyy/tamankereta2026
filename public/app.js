@@ -88,7 +88,6 @@ async function loadDay() {
     $("#daySummary").innerHTML = parts.join(", ") + ".";
     renderChanges(changed);
     renderDayTable();
-    updateDepot(ts);
   } catch (e) {
     $("#daySummary").textContent = "Program operasi tidak dapat dimuat.";
     $("#dayTable").innerHTML = msg("err", e.message);
@@ -165,36 +164,6 @@ $$("#dayFilter button").forEach((b) => b.addEventListener("click", () => {
   $$("#dayFilter button").forEach((x) => x.classList.toggle("active", x === b));
   renderDayTable();
 }));
-
-/* ---------- Portal 3D ---------- */
-let depot = null;
-let depotLoading = null;
-async function updateDepot(trains) {
-  const section = $("#depotSection");
-  try {
-    if (!depot) {
-      depotLoading ||= import("/depot3d.js").then((mod) => {
-        if (!mod.webglAvailable()) throw new Error("WebGL tidak tersedia");
-        return mod.createDepot($("#depot"), { onSelect: showDepotInfo });
-      });
-      depot = await depotLoading;
-    }
-    depot.update(trains);
-    $("#depotInfo").hidden = true;
-  } catch (e) {
-    console.warn("Portal 3D tidak dimuat:", e.message);
-    section.hidden = true;
-  }
-}
-function showDepotInfo(pair) {
-  const box = $("#depotInfo");
-  if (!pair) { box.hidden = true; return; }
-  const leg = (t, label) => t ? `<div class="info-leg"><div class="leg-dir">${label}</div><div class="leg-id"><span class="ka">${esc(t.kaNo)}</span>${t.fakultatif ? '<span class="tag">Fakultatif</span>' : ""}${signal(t)}</div><div class="leg-name">${esc(t.name)} <span class="muted">${esc(t.route || "")}</span></div><div class="leg-sf">${t.status === "TIDAK_JALAN" ? '<span class="muted">Tidak dijalankan pada tanggal ini</span>' : sfChange(t.temporaryModified ? t.persistentFormation : null, t.plannedFormation)}</div>${allSources(t).length ? `<div class="muted">Dokumen: ${allSources(t).map(esc).join(", ")}</div>` : ""}</div>` : "";
-  box.innerHTML = `<button type="button" class="info-close" aria-label="Tutup detail">×</button>${leg(pair.arr, "Datang")}${leg(pair.dep, pair.dep?.direction === "BERANGKAT" ? "Berangkat" : "KA tambahan")}`;
-  box.hidden = false;
-  box.querySelector(".info-close").addEventListener("click", () => depot?.select(-1));
-}
-$("#depotReset").addEventListener("click", () => { depot?.resetView(); $("#depotInfo").hidden = true; });
 
 /* ---------- 31 hari ---------- */
 async function loadCalendar() {
