@@ -17,13 +17,13 @@ function store() {
 }
 
 export function emptyState() {
-  const history = MASTER_TRAINS.map((t, i) => ({
-    id: i + 1, train_id: t.id, effective_start: GAPEKA_START, effective_end: null,
+  const history = MASTER_TRAINS.map((t) => ({
+    id: t.id, train_id: t.id, effective_start: GAPEKA_START, effective_end: null,
     formation: t.original_formation, source: BASELINE_SOURCE, document_id: null, rule_id: null, notes: null,
   }));
   return {
     version: 1,
-    seq: { document: 0, rule: 0, history: history.length, snapshot: 0, additional: 0, notice: 0 },
+    seq: { document: 0, rule: 0, history: Math.max(...MASTER_TRAINS.map((t) => t.id)), snapshot: 0, additional: 0, notice: 0 },
     documents: [], rules: [], history, snapshots: [], additional: [], notices: [],
   };
 }

@@ -1,7 +1,7 @@
 // Operasi Taman Kereta di atas state (lihat store.mjs). Fungsi di sini murni terhadap
 // objek state sehingga mudah diuji tanpa Netlify.
 import { addDays, buildCalendarFromContext, buildDayFromContext, dateOnly, kaKey } from "./calendar-engine.mjs";
-import { MASTER_TRAINS } from "./master.mjs";
+import { ARRIVAL_TRAINS, MASTER_TRAINS } from "./master.mjs";
 import { applyFormationOperations, classifyRuleForDao, parseDocumentText } from "./parser.mjs";
 import { nextId } from "./store.mjs";
 
@@ -78,7 +78,7 @@ export function getDocument(state, id) {
 /** Parse teks dokumen, saring DAO, simpan sebagai draft (status REVIEW). */
 export function addParsedDocument(state, { text, filename = null, blobKey = null }) {
   const parsedRaw = parseDocumentText(text);
-  const classified = parsedRaw.rules.map((r) => classifyRuleForDao(r, MASTER_TRAINS));
+  const classified = parsedRaw.rules.map((r) => classifyRuleForDao(r, [...MASTER_TRAINS, ...ARRIVAL_TRAINS]));
   const created = nowIso();
   const document = {
     id: nextId(state, "document"), doc_type: parsedRaw.docType, doc_number: parsedRaw.docNumber, issued_at: parsedRaw.issuedAt,
@@ -298,8 +298,10 @@ export function addManualDocument(state, { docType, docNumber, issuedDate, entri
   for (const [i, e] of entries.entries()) {
     const n = i + 1;
     const train = findMasterTrain(e.kaNo);
-    if (!train) return { error: `Baris ${n}: KA ${e.kaNo || "?"} bukan KA stabling DAO.`, status: 400 };
-    if (train.direction === "DATANG") return { error: `Baris ${n}: ${train.ka_no} adalah KA datang (ganjil). Dokumen hanya diterapkan ke KA berangkat (genap), misalnya ${train.pair_ka}.`, status: 400 };
+    if (!train) {
+      const arr = ARRIVAL_TRAINS.find((t) => kaKey(t.ka_no) === kaKey(e.kaNo));
+      return { error: arr ? `Baris ${n}: ${arr.ka_no} adalah KA datang (ganjil) dan tidak dipakai. Gunakan KA berangkat ${arr.pair_ka}.` : `Baris ${n}: KA ${e.kaNo || "?"} bukan KA stabling DAO.`, status: 400 };
+    }
     if (!ISO.test(e.start || "")) return { error: `Baris ${n}: tanggal mulai wajib diisi.`, status: 400 };
     const open = Boolean(e.openEnded);
     const end = open ? null : (e.end || e.start);

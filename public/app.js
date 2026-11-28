@@ -112,13 +112,12 @@ function renderChanges(list) {
     const before = t.persistentFormation && t.persistentFormation !== t.plannedFormation && t.status !== "TIDAK_JALAN";
     const why = [allSources(t).join(", "), t.keterangan].filter(Boolean).join(". ");
     return `<article class="change">
-      <div class="change-top"><span class="ka">${esc(t.kaNo)}</span><span class="leg-name">${esc(t.name)}</span><span class="muted">${esc(dirText(t))} ${esc(t.route || "")}</span>${signal(t)}</div>
+      <div class="change-top"><span class="ka">${esc(t.kaNo)}</span><span class="leg-name">${esc(t.name)}</span><span class="muted">${esc(t.route || "")}${t.isAdditional ? " (KA tambahan)" : ""}</span>${signal(t)}</div>
       <p class="change-why">${esc(why || "Perubahan stamformasi")}</p>
       ${before ? sfChange(t.persistentFormation, t.plannedFormation) : sfHTML(t.plannedFormation)}
     </article>`;
   }).join("");
 }
-const dirText = (t) => t.direction === "DATANG" ? "Datang" : t.direction === "BERANGKAT" ? "Berangkat" : "KA tambahan";
 
 function legHTML(t) {
   const real = t.realization;
@@ -130,8 +129,7 @@ function legHTML(t) {
     ["Keterangan", esc(t.keterangan || "—")],
   ];
   return `<div class="leg${t.status === "TIDAK_JALAN" || t.status === "BATAL" ? " off" : ""}">
-    <div class="leg-dir">${esc(dirText(t))}</div>
-    <div class="leg-id"><span class="ka">${esc(t.kaNo)}</span>${t.fakultatif ? '<span class="tag">Fakultatif</span>' : ""}${signal(t)}</div>
+${t.isAdditional ? '    <div class="leg-dir">KA tambahan</div>\n' : ""}    <div class="leg-id"><span class="ka">${esc(t.kaNo)}</span>${t.fakultatif ? '<span class="tag">Fakultatif</span>' : ""}${signal(t)}</div>
     <div class="leg-name">${esc(t.name)}</div>
     <div class="leg-route">${esc(t.route || "")}</div>
     <div class="leg-sf">${sfHTML(t.plannedFormation, { compareTo: t.temporaryModified ? t.persistentFormation : null })}</div>
@@ -143,28 +141,10 @@ function renderDayTable() {
   const d = state.dayData;
   if (!d) return;
   const f = state.dayFilter;
-  const ts = d.trains;
-  let html = "";
-  if (f === "ALL") {
-    const byKa = new Map(ts.map((t) => [t.kaNo, t]));
-    const used = new Set();
-    for (const t of ts) {
-      if (used.has(t.kaNo)) continue;
-      const partner = t.pairKa ? byKa.get(t.pairKa) : null;
-      if (partner && !used.has(partner.kaNo)) {
-        const [a, b] = t.direction === "DATANG" ? [t, partner] : [partner, t];
-        used.add(a.kaNo); used.add(b.kaNo);
-        html += `<article class="pair">${legHTML(a)}${legHTML(b)}</article>`;
-      } else {
-        used.add(t.kaNo);
-        html += `<article class="pair single">${legHTML(t)}</article>`;
-      }
-    }
-  } else {
-    const rows = ts.filter((t) => f === "FAKULTATIF" ? t.fakultatif : t.direction === f);
-    html = rows.map((t) => `<article class="pair single">${legHTML(t)}</article>`).join("");
-  }
-  $("#dayTable").innerHTML = html || '<div class="empty">Tidak ada KA untuk pilihan ini.</div>';
+  const rows = d.trains.filter((t) => f === "ALL" || (f === "FAKULTATIF" ? t.fakultatif : f === "CHANGED" ? isNotable(t) || t.modified : true));
+  $("#dayTable").innerHTML = rows.length
+    ? rows.map((t) => `<article class="pair single">${legHTML(t)}</article>`).join("")
+    : '<div class="empty">Tidak ada KA untuk pilihan ini.</div>';
 }
 $$("#dayFilter button").forEach((b) => b.addEventListener("click", () => {
   state.dayFilter = b.dataset.f;
@@ -197,7 +177,7 @@ async function loadCalendar() {
     const rows = d.calendar.flatMap((day) => (day.changes || []).map((c) => ({ date: day.date, ...c })));
     table.innerHTML = rows.length ? `<div class="table-wrap"><table><thead><tr><th>Tanggal</th><th>KA</th><th>Nama dan relasi</th><th>Status</th><th>Stamformasi</th><th>Dokumen</th></tr></thead><tbody>${rows.map((r) => `<tr>
       <td>${fmtDate(r.date)}</td>
-      <td><span class="ka">${esc(r.ka)}</span><div class="muted">${esc(dirText(r))}</div></td>
+      <td><span class="ka">${esc(r.ka)}</span>${r.isAdditional ? '<div class="muted">KA tambahan</div>' : ""}</td>
       <td>${esc(r.name || "—")}<div class="muted">${esc(r.route || "")}</div></td>
       <td>${signal({ ...r, modified: r.temporary })}</td>
       <td>${r.status === "TIDAK_JALAN" ? "—" : sfChange(r.persistentFormation, r.formation)}</td>
@@ -215,15 +195,14 @@ async function loadTrains() {
   try {
     const d = await api("/api/trains");
     const n = d.trains.length;
-    $("#trainCount").textContent = `${n} KA: ${d.trains.filter((t) => t.direction === "DATANG").length} datang, ${d.trains.filter((t) => t.direction === "BERANGKAT").length} berangkat`;
-    target.innerHTML = `<div class="table-wrap"><table><thead><tr><th>KA</th><th>Arah</th><th>Nama dan relasi</th><th>Pasangan</th><th>Stamformasi berlaku</th><th>Sumber</th></tr></thead><tbody>${d.trains.map((t) => {
+    $("#trainCount").textContent = `${n} KA berangkat`;
+    target.innerHTML = `<div class="table-wrap"><table><thead><tr><th>KA</th><th>Nama dan relasi</th><th>Jenis</th><th>Stamformasi berlaku</th><th>Sumber</th></tr></thead><tbody>${d.trains.map((t) => {
       const sf = t.current_realized_formation || t.original_formation;
       const src = t.current_realization_source && !/^BASELINE/.test(t.current_realization_source) ? t.current_realization_source : "GAPEKA 2026";
       return `<tr>
-        <td><span class="ka">${esc(t.ka_no)}</span>${t.service_type === "FAKULTATIF" ? '<div><span class="tag">Fakultatif</span></div>' : ""}</td>
-        <td>${t.direction === "DATANG" ? "Datang" : "Berangkat"}</td>
+        <td><span class="ka">${esc(t.ka_no)}</span></td>
         <td>${esc(t.name)}<div class="muted">${esc(t.route || "")}</div></td>
-        <td>${esc(t.pair_ka || "—")}</td>
+        <td>${t.service_type === "FAKULTATIF" ? "Fakultatif" : "Reguler"}</td>
         <td>${sfHTML(sf, { compareTo: t.original_formation })}${sf !== t.original_formation ? `<div class="muted">GAPEKA: ${esc(t.original_formation)}</div>` : ""}</td>
         <td>${esc(src)}<div class="muted">${t.current_realization_from ? `sejak ${fmtDate(t.current_realization_from)}` : ""}</div></td>
       </tr>`;
@@ -237,7 +216,7 @@ const scopeText = {
   ADDITIONAL_DAO_RULE: "KA tambahan stabling DAO",
   REVIEW_ADDITIONAL_DAO: "KA tambahan, perlu konfirmasi",
   IGNORED_NON_DAO: "Diabaikan, bukan KA stabling DAO",
-  IGNORED_ARRIVAL: "Diabaikan, KA datang (ganjil)",
+  IGNORED_ARRIVAL: "Diabaikan, bukan KA berangkat",
   EXTERNAL_DEPENDENCY: "Diabaikan, instruksi DAOP lain",
 };
 const statusDoc = { REVIEW: "Menunggu diterapkan", APPROVED: "Sudah diterapkan" };
@@ -369,7 +348,7 @@ async function masterTrains() {
   return masterCache;
 }
 function rowHTML(trains, n) {
-  const opts = trains.filter((t) => t.direction === "BERANGKAT").map((t) => `<option value="${esc(t.ka_no)}">${esc(t.ka_no)} ${esc(t.name)} (${esc(t.route || "")}, datang dari ${esc(t.pair_ka || "—")})</option>`).join("");
+  const opts = trains.map((t) => `<option value="${esc(t.ka_no)}">${esc(t.ka_no)} ${esc(t.name)} (${esc(t.route || "")})</option>`).join("");
   const today0 = $("#dayDate").value || today();
   return `<fieldset class="mrow" data-n="${n}">
     <legend>KA ${n}</legend>

@@ -277,3 +277,4 @@ fieldset.mrow{min-width:0}
 .mrow > *,.manual-head > *,.sheet > *{min-width:0}
 .mrow input:not([type=checkbox]),.mrow select,.manual-head input,.manual-head select{width:100%;max-width:100%}
 .check input{width:18px;height:18px;flex:none}
+.pairs{grid-template-columns:repeat(auto-fill,minmax(320px,1fr))}

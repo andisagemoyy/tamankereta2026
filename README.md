@@ -1,6 +1,6 @@
 # Taman Kereta Jakarta Kota — GAPEKA 2026
 
-Web stamformasi dan operasi rangkaian **KA stabling Depo DAO (Jakarta Kota), DAOP 1 Jakarta**, untuk dilihat semua orang. Admin memasukkan JOP, OMR, WAM, atau PO; sistem menyaring instruksi untuk 52 KA stabling DAO dan langsung menampilkan perubahannya.
+Web stamformasi dan operasi rangkaian **KA stabling Depo DAO (Jakarta Kota), DAOP 1 Jakarta**, untuk dilihat semua orang. Admin memasukkan JOP, OMR, WAM, atau PO; sistem menyaring instruksi untuk 26 KA berangkat stabling DAO dan langsung menampilkan perubahannya.
 
 Situs: https://tamankeretadao2026.netlify.app
 Versi GAPEKA 2025 tetap berjalan terpisah di repo `taman-kereta-jakarta-kota`.
@@ -17,7 +17,7 @@ Tidak ada database terpisah, password database, atau connection string. Data tid
 |---|---|
 | `public/` | Tampilan (Hari ini, 31 hari, Master KA, Dokumen, Realisasi) |
 | `netlify/functions/` | API `/api/*` |
-| `netlify/lib/master.mjs` | Master 52 KA GAPEKA 2026 (ubah di sini jika ada revisi master) |
+| `netlify/lib/master.mjs` | Master KA GAPEKA 2026: 26 KA berangkat (ditampilkan) + KA datang (hanya untuk dikenali) |
 | `netlify/lib/parser.mjs` | Pembaca JOP/OMR/WAM/PO + filter DAO |
 | `netlify/lib/calendar-engine.mjs` | Perhitungan stamformasi per tanggal |
 | `netlify/lib/service.mjs` | Simpan dokumen, terapkan, realisasi |
@@ -43,7 +43,7 @@ Setelah mengubah environment variable, lakukan deploy ulang.
 
 ## Master GAPEKA 2026
 
-- **52 nomor KA** stabling DAO (26 pasangan), datang dan berangkat dicatat terpisah. JOP untuk KA datang hanya mengubah KA datang itu.
+- **26 KA berangkat (genap)** yang stabling DAO. Hanya KA ini yang tampil dan terkena JOP/OMR/WAM/PO; instruksi untuk KA datang (ganjil) diabaikan.
 - Nomor memakai awalan **R** (R138). `KA 138`, `KA R138`, `PLB 138` dianggap sama.
 - **KA fakultatif** (berakhiran **F**) default **tidak jalan**; jalan hanya pada tanggal yang ditetapkan dokumen. KA reguler jalan setiap hari.
 - SF GAPEKA berlaku mulai **1 Desember 2026** sampai ada dokumen baru.
@@ -51,7 +51,7 @@ Setelah mengubah environment variable, lakukan deploy ulang.
 ## Cara kerja dokumen
 
 - Dikenali: **OMR, JOP, WAM, PO**; butir "manager/manajer operasi daop N" dipisah per DAOP.
-- DAOP 1 + salah satu dari 52 KA → diterapkan setelah admin menekan Terapkan.
+- DAOP 1 + salah satu dari 26 KA berangkat → diterapkan setelah admin menekan Terapkan.
 - KA lain → diabaikan. DAOP lain → diabaikan (dicatat sebagai instruksi DAOP lain).
 - `tanggal …` / `… s.d. …` → perubahan sementara pada tanggal itu saja.
 - `mulai tanggal …` tanpa akhir → menjadi SF berlaku seterusnya.
@@ -65,4 +65,4 @@ npm run build   # cek sintaks + test parser, engine, penyimpanan
 npm run dev     # netlify dev (Blobs lokal otomatis)
 ```
 
-Cek setelah deploy: `/api/health` → `"storage": "Netlify Blobs"`, `"trains": 52`.
+Cek setelah deploy: `/api/health` → `"storage": "Netlify Blobs"`, `"trains": 26`.

@@ -21,21 +21,22 @@ function memoryBackend() {
   };
 }
 
-test("master GAPEKA 2026: 52 KA, 26 datang, 6 fakultatif, pasangan saling menunjuk", () => {
-  assert.equal(MASTER_TRAINS.length, 52);
-  assert.equal(MASTER_TRAINS.filter((t) => t.direction === "DATANG").length, 26);
-  assert.equal(MASTER_TRAINS.filter((t) => t.service_type === "FAKULTATIF").length, 6);
-  const byKa = new Map(MASTER_TRAINS.map((t) => [t.ka_no, t]));
-  for (const t of MASTER_TRAINS) assert.equal(byKa.get(t.pair_ka)?.pair_ka, t.ka_no, t.ka_no);
-  assert.equal(new Set(MASTER_TRAINS.map((t) => t.ka_no)).size, 52);
+test("master GAPEKA 2026: 26 KA berangkat, 3 fakultatif; KA datang hanya untuk dikenali", async () => {
+  const { ARRIVAL_TRAINS } = await import("../netlify/lib/master.mjs");
+  assert.equal(MASTER_TRAINS.length, 26);
+  assert.ok(MASTER_TRAINS.every((t) => t.direction === "BERANGKAT"));
+  assert.equal(MASTER_TRAINS.filter((t) => t.service_type === "FAKULTATIF").length, 3);
+  assert.equal(ARRIVAL_TRAINS.length, 26);
+  assert.equal(new Set(MASTER_TRAINS.map((t) => t.ka_no)).size, 26);
 });
 
-test("state kosong: baseline 52 KA mulai 1 Des 2026; sebelum itu tetap SF GAPEKA", () => {
+test("state kosong: baseline 26 KA mulai 1 Des 2026; sebelum itu tetap SF GAPEKA", () => {
   const s = emptyState();
-  assert.equal(s.history.length, 52);
+  assert.equal(s.history.length, 26);
   const d = buildDay(s, "2026-12-01");
-  assert.equal(d.length, 52);
-  assert.equal(d.filter((t) => t.status === "TIDAK_JALAN").length, 6);
+  assert.equal(d.length, 26);
+  assert.ok(d.every((t) => t.direction === "BERANGKAT"));
+  assert.equal(d.filter((t) => t.status === "TIDAK_JALAN").length, 3);
   assert.equal(d.filter((t) => t.modified).length, 0);
   assert.equal(buildDay(s, "2026-11-28").find((t) => t.kaNo === "R138").plannedFormation, "8K1SS-1M1-1P");
 });
@@ -68,13 +69,10 @@ test("alur penuh: JOP campuran → hanya KA DAO diterapkan, idempoten, tampil di
 
   const d5 = buildDay(s, "2026-12-05");
   assert.equal(d5.find((t) => t.kaNo === "R138").plannedFormation, "1k1panoramic-7k1ss-1m1-1p");
-  assert.equal(d5.find((t) => t.kaNo === "R41").modified, false, "pasangan datang tidak ikut berubah");
+  assert.equal(d5.find((t) => t.kaNo === "R41"), undefined, "KA datang tidak ditampilkan");
   assert.equal(buildDay(s, "2026-12-06").find((t) => t.kaNo === "R138").modified, false);
   assert.equal(buildDay(s, "2026-12-06").find((t) => t.kaNo === "R80F").status, "JALAN");
-  assert.equal(buildDay(s, "2026-12-06").find((t) => t.kaNo === "R79F").status, "JALAN", "KA datang fakultatif ikut pasangannya");
-  assert.equal(buildDay(s, "2026-12-06").find((t) => t.kaNo === "R79F").temporaryModified, false);
   assert.equal(buildDay(s, "2026-12-07").find((t) => t.kaNo === "R80F").status, "TIDAK_JALAN");
-  assert.equal(buildDay(s, "2026-12-07").find((t) => t.kaNo === "R79F").status, "TIDAK_JALAN");
 
   const cal = buildCalendar(s, "2026-12-04", 4);
   assert.deepEqual(cal.map((c) => c.temporaryModified), [0, 1, 1, 0]);
@@ -172,7 +170,7 @@ test("JOP: tanggal di bagian 'menunjuk' tidak dipakai; admin bisa koreksi; batal
   assert.equal(buildDay(s, "2026-12-06").find((t) => t.kaNo === "R54").plannedFormation, "8K1NI-1M1-1P");
 });
 
-test("input manual: JOP/163 versi benar (hanya KA berangkat), SF, KA datang ikut, bisa dibatalkan", async () => {
+test("input manual: JOP/163 versi benar (hanya KA berangkat), SF, bisa dibatalkan", async () => {
   const { addManualDocument, revokeDocument, listNotices } = await import("../netlify/lib/service.mjs");
   const s = emptyState();
   const sfB = "4K1NG-4K3SS-1M1-1P", sfG = "2K1SSNG-6K3SSNG-1M1SSNG-1PSSNG";
@@ -187,13 +185,12 @@ test("input manual: JOP/163 versi benar (hanya KA berangkat), SF, KA datang ikut
   assert.equal(d("2026-12-16", "R76F").status, "TIDAK_JALAN");
   assert.equal(d("2026-12-17", "R76F").status, "JALAN");
   assert.equal(d("2026-12-17", "R76F").plannedFormation, sfB);
-  assert.equal(d("2026-12-17", "R75F").status, "JALAN", "KA datang ikut pasangan");
-  assert.equal(d("2026-12-17", "R75F").plannedFormation, "8K1(NG)-1M1-1P", "SF KA datang tidak diubah dokumen");
+  assert.equal(d("2026-12-17", "R75F"), undefined, "KA datang tidak ditampilkan");
   assert.equal(d("2026-12-31", "R80F").plannedFormation, sfG, "spasi di SF dirapikan");
   assert.equal(d("2027-01-01", "R80F").status, "TIDAK_JALAN");
   assert.equal(d("2026-12-20", "R54").modified, false);
 
-  assert.match(addManualDocument(s, { docType: "JOP", docNumber: "1", entries: [{ kaNo: "R75F", start: "2026-12-01", status: "JALAN" }] }).error, /KA datang/);
+  assert.match(addManualDocument(s, { docType: "JOP", docNumber: "1", entries: [{ kaNo: "R75F", start: "2026-12-01", status: "JALAN" }] }).error, /KA datang \(ganjil\).*R76F/);
   assert.match(addManualDocument(s, { docType: "JOP", docNumber: "1", entries: [{ kaNo: "7", start: "2026-12-01", status: "JALAN" }] }).error, /bukan KA stabling DAO/);
   assert.match(addManualDocument(s, { docType: "JOP", docNumber: "1", entries: [{ kaNo: "R54", start: "2026-12-05", end: "2026-12-01", status: "BATAL" }] }).error, /sebelum/);
   assert.match(addManualDocument(s, { docType: "JOP", docNumber: "1", entries: [{ kaNo: "R54", start: "2026-12-05" }] }).error, /status/);
@@ -208,16 +205,17 @@ test("input manual: JOP/163 versi benar (hanya KA berangkat), SF, KA datang ikut
   assert.equal(b.persistentUpdates.length, 1);
   revokeDocument(s, r.document.id);
   assert.equal(d("2026-12-17", "R76F").status, "TIDAK_JALAN");
-  assert.equal(d("2026-12-17", "R75F").status, "TIDAK_JALAN");
   assert.equal(listNotices(s).length, 1);
 });
 
-test("data lama: rule tersimpan untuk KA datang tidak lagi dihitung", () => {
+test("data lama: rule tersimpan untuk KA datang tidak berpengaruh dan KA datang tidak tampil", () => {
   const s = emptyState();
   s.documents.push({ id: 1, doc_type: "JOP", doc_number: "163", status: "APPROVED" });
   s.rules.push({ id: 1, document_id: 1, scope: "ACTIVE_DAO_RULE", approved: true, materialized: false, ka_no: "75F", validity_mode: "SINGLE_DATE", effective_start: "2026-12-05", effective_end: "2026-12-05", status_action: "JALAN", operations_json: [] });
-  const r75 = buildDay(s, "2026-12-05").find((t) => t.kaNo === "R75F");
-  assert.equal(r75.status, "TIDAK_JALAN");
-  assert.equal(r75.temporaryModified, false);
+  const day = buildDay(s, "2026-12-05");
+  assert.equal(day.find((t) => t.kaNo === "R75F"), undefined);
+  assert.equal(day.find((t) => t.kaNo === "R76F").status, "TIDAK_JALAN");
+  assert.equal(day.filter((t) => t.modified).length, 0);
 });
+
 

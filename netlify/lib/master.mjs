@@ -1,6 +1,7 @@
 // Master KA stabling DAO, GAPEKA 2026.
 // Sumber: data/Jadwal_KA_Jakarta_Kota_GAPEKA_2026.pdf (26 pasangan = 52 nomor KA).
-// Satu baris = satu nomor KA; datang dan berangkat dicatat terpisah.
+// Taman Kereta hanya menampilkan dan menerapkan dokumen untuk KA BERANGKAT (genap).
+// KA datang (ganjil) disimpan di sini hanya agar dokumen yang menyebutnya bisa diberi keterangan "diabaikan".
 // Nomor berakhiran F = KA fakultatif (jalan hanya jika ditetapkan JOP/WAM/PO).
 // Untuk mengubah master: edit file ini, commit, push. Netlify deploy otomatis.
 
@@ -8,7 +9,7 @@ export const GAPEKA_NAME = "GAPEKA 2026";
 export const GAPEKA_START = "2026-12-01";
 export const BASELINE_SOURCE = "BASELINE/GAPEKA2026";
 
-export const MASTER_TRAINS = Object.freeze([
+const ALL_TRAINS = Object.freeze([
   {"id": 1, "ka_no": "R53", "direction": "DATANG", "pair_ka": "R54", "name": "Brawijaya", "route": "ML-GMR", "station": "GMR", "stabling": "DAO", "service_type": "REGULER", "original_formation": "8K1NI-1M1-1P", "source_note": "GAPEKA 2026, KET L", "sort_order": 1, "active": true},
   {"id": 2, "ka_no": "R54", "direction": "BERANGKAT", "pair_ka": "R53", "name": "Brawijaya", "route": "GMR-ML", "station": "GMR", "stabling": "DAO", "service_type": "REGULER", "original_formation": "8K1NI-1M1-1P", "source_note": "GAPEKA 2026, KET L", "sort_order": 2, "active": true},
   {"id": 3, "ka_no": "R127", "direction": "DATANG", "pair_ka": "R130", "name": "Pangandaran", "route": "SDR-GMR", "station": "GMR", "stabling": "DAO", "service_type": "REGULER", "original_formation": "1K1WIS-3K1SS-4K3SS-1M1-1P", "source_note": "GAPEKA 2026, KET D", "sort_order": 3, "active": true},
@@ -62,3 +63,8 @@ export const MASTER_TRAINS = Object.freeze([
   {"id": 51, "ka_no": "R79F", "direction": "DATANG", "pair_ka": "R80F", "name": "Gajayana Fakultatif", "route": "ML-GMR", "station": "GMR", "stabling": "DAO", "service_type": "FAKULTATIF", "original_formation": "8K1(NG)-1M1-1P", "source_note": "GAPEKA 2026, KET D", "sort_order": 51, "active": true},
   {"id": 52, "ka_no": "R80F", "direction": "BERANGKAT", "pair_ka": "R79F", "name": "Gajayana Fakultatif", "route": "GMR-ML", "station": "GMR", "stabling": "DAO", "service_type": "FAKULTATIF", "original_formation": "8K1(NG)-1M1-1P", "source_note": "GAPEKA 2026, KET D", "sort_order": 52, "active": true}
 ]);
+
+/** 26 KA berangkat (genap) stabling DAO: satu-satunya KA yang tampil dan terkena dokumen. */
+export const MASTER_TRAINS = Object.freeze(ALL_TRAINS.filter((t) => t.direction === "BERANGKAT"));
+/** KA datang (ganjil): tidak tampil, hanya untuk mengenali dan mengabaikan instruksinya. */
+export const ARRIVAL_TRAINS = Object.freeze(ALL_TRAINS.filter((t) => t.direction === "DATANG"));

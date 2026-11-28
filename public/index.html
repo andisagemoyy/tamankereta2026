@@ -62,9 +62,8 @@
           <h2 id="allHeading">Semua rangkaian</h2>
           <div class="seg" id="dayFilter" role="group" aria-label="Saring daftar">
             <button data-f="ALL" class="active" type="button">Semua</button>
-            <button data-f="DATANG" type="button">Datang</button>
-            <button data-f="BERANGKAT" type="button">Berangkat</button>
             <button data-f="FAKULTATIF" type="button">Fakultatif</button>
+            <button data-f="CHANGED" type="button">Ada perubahan</button>
           </div>
         </div>
         <div id="dayTable" class="pairs"></div>
@@ -83,7 +82,7 @@
 
     <section id="view-trains" class="view" aria-labelledby="masterHeading">
       <div class="viewhead">
-        <div><h1 id="masterHeading">Master KA stabling DAO</h1><p>Setiap nomor KA dicatat sendiri, baik datang maupun berangkat. Nomor berakhiran F adalah KA fakultatif yang hanya jalan jika ditetapkan dokumen.</p></div>
+        <div><h1 id="masterHeading">Master KA stabling DAO</h1><p>26 KA berangkat yang rangkaiannya stabling di Depo DAO, sesuai GAPEKA 2026. Nomor berakhiran F adalah KA fakultatif yang hanya jalan jika ditetapkan dokumen.</p></div>
         <span class="count" id="trainCount"></span>
       </div>
       <div id="trainTable"></div>
@@ -91,11 +90,11 @@
 
     <section id="view-documents" class="view" aria-labelledby="docHeading">
       <div class="viewhead">
-        <div><h1 id="docHeading">OMR, JOP, WAM, dan PO</h1><p>Dokumen biasanya menyebut banyak KA. Sistem hanya menerapkan instruksi untuk 26 KA berangkat (genap) stabling DAO; KA datang (ganjil) dan KA lain otomatis diabaikan.</p></div>
+        <div><h1 id="docHeading">OMR, JOP, WAM, dan PO</h1><p>Dokumen biasanya menyebut banyak KA. Sistem hanya menerapkan instruksi untuk 26 KA stabling DAO; KA lain otomatis diabaikan.</p></div>
       </div>
       <form id="manualForm" class="sheet admin-only manual" novalidate>
         <h2>Input manual</h2>
-        <p class="hint">Isi sendiri perubahan dari JOP, OMR, WAM, atau PO tanpa menunggu dokumen dibaca otomatis. Dokumen hanya diterapkan ke <b>KA berangkat (genap)</b>; KA datang (ganjil) tidak berpengaruh.</p>
+        <p class="hint">Isi sendiri perubahan dari JOP, OMR, WAM, atau PO tanpa menunggu dokumen dibaca otomatis. Pilih KA dari 26 KA stabling DAO.</p>
         <div class="manual-head">
           <label class="field">Jenis<select id="mDocType"><option>JOP</option><option>OMR</option><option>WAM</option><option>PO</option></select></label>
           <label class="field">Nomor<input id="mDocNumber" placeholder="163" inputmode="text" required /></label>
