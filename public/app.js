@@ -75,6 +75,8 @@ async function health() {
 /* ---------- Hari ini ---------- */
 async function loadDay() {
   const date = $("#dayDate").value;
+  $("#shareDay").dataset.shareDate = date;
+  $("#viewPdf").href = `/api/report?date=${encodeURIComponent(date)}`;
   $("#dayWeekday").textContent = fmt(date, { weekday: "long" });
   $("#dayDateText").textContent = fmt(date, { day: "numeric", month: "long", year: "numeric" });
   $("#daySummary").textContent = "Memuat program operasi…";
@@ -452,14 +454,53 @@ $("#adminForm").addEventListener("submit", async (ev) => {
 /* ---------- Pemberitahuan ---------- */
 const seenKey = "tk26_seen_notice";
 const lastSeen = () => Number(localStorage.getItem(seenKey) || 0);
-function noticeText(n, { link = true } = {}) {
-  const lines = n.items.map((i) => `• KA ${i.ka}${i.name ? ` ${i.name}` : ""}, ${i.period}: ${i.text}`);
-  const url = `${location.origin}/${n.firstDate ? `?date=${n.firstDate}` : ""}`;
-  return `*Taman Kereta Jakarta Kota*\n${n.doc} diterapkan untuk KA stabling DAO:\n${lines.join("\n")}${link ? `\n\nLihat: ${url}` : ""}`;
-}
+/* ---------- Laporan PDF ke WhatsApp ---------- */
+// Tombol bagikan: di HP mengirim file PDF lewat menu bagikan (pilih WhatsApp);
+// di laptop mengunduh PDF lalu membuka WhatsApp dengan pesan singkat + link PDF.
 function waButton(n) {
-  return `<a class="btn wa" href="https://wa.me/?text=${encodeURIComponent(noticeText(n))}" target="_blank" rel="noopener">Bagikan ke WhatsApp</a>`;
+  if (!n.firstDate) return "";
+  return `<button type="button" class="btn wa" data-share-date="${esc(n.firstDate)}" data-share-label="${esc(`${n.doc}: perubahan ${n.items.length} KA`)}">Bagikan PDF ke WhatsApp</button>`;
 }
+const pendingShare = new Map();
+async function sharePdf(btn) {
+  const date = btn.dataset.shareDate;
+  const label = btn.dataset.shareLabel || "";
+  const pdfUrl = `/api/report?date=${encodeURIComponent(date)}`;
+  const text = `Taman Kereta Jakarta Kota, Depo DAO\nRealisasi stamformasi ${fmt(date, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}${label ? `\n${label}` : ""}`;
+  const original = btn.textContent;
+  try {
+    let file = pendingShare.get(btn);
+    if (!file) {
+      btn.disabled = true; btn.textContent = "Menyiapkan PDF…";
+      const res = await fetch(pdfUrl, { cache: "no-store" });
+      if (!res.ok) throw new Error("PDF gagal dibuat. Coba lagi.");
+      file = new File([await res.blob()], `TamanKereta-DAO-${date}.pdf`, { type: "application/pdf" });
+    }
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: file.name, text });
+        pendingShare.delete(btn);
+        btn.textContent = original;
+      } catch (e) {
+        if (e.name === "NotAllowedError") { pendingShare.set(btn, file); btn.textContent = "PDF siap, ketuk untuk kirim"; }
+        else btn.textContent = original;
+      }
+    } else {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(file); a.download = file.name; document.body.append(a); a.click(); a.remove();
+      window.open(`https://wa.me/?text=${encodeURIComponent(`${text}\nPDF: ${location.origin}${pdfUrl}`)}`, "_blank", "noopener");
+      btn.textContent = original;
+    }
+  } catch (e) {
+    alert(e.message);
+    btn.textContent = original;
+  } finally { btn.disabled = false; }
+}
+document.addEventListener("click", (ev) => {
+  const btn = ev.target.closest("[data-share-date]");
+  if (btn) { ev.preventDefault(); sharePdf(btn); }
+});
+
 const timeAgo = (iso) => {
   const m = Math.round((Date.now() - new Date(iso)) / 60000);
   if (m < 1) return "baru saja";

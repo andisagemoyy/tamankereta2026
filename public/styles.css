@@ -299,3 +299,10 @@ fieldset.mrow{min-width:0}
 .bar .bell:hover{border-color:var(--ink)}
 .bell-badge{box-shadow:0 0 0 2px #fff}
 .tabs{background:var(--paper)}
+
+/* Laporan PDF */
+.day-share{display:flex;gap:8px;flex-wrap:wrap;width:100%;justify-content:flex-start;margin-top:-6px}
+.btn.wa{border:0;cursor:pointer}
+.btn.wa:disabled{opacity:.7}
+a.btn-ghost{text-decoration:none;display:inline-flex;align-items:center}
+@media (max-width:760px){ .day-share{justify-content:stretch} .day-share > *{flex:1;justify-content:center;text-align:center} }

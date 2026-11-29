@@ -7,12 +7,13 @@
   "scripts": {
     "dev": "netlify dev",
     "test": "node --test",
-    "check": "node --check netlify/lib/parser.mjs && node --check netlify/lib/calendar-engine.mjs && node --check netlify/lib/service.mjs && node --check netlify/lib/store.mjs && node --check netlify/lib/http.mjs && node --check public/app.js && node --check netlify/lib/push.mjs && node --check public/sw.js",
+    "check": "node --check netlify/lib/parser.mjs && node --check netlify/lib/calendar-engine.mjs && node --check netlify/lib/service.mjs && node --check netlify/lib/store.mjs && node --check netlify/lib/http.mjs && node --check public/app.js && node --check netlify/lib/push.mjs && node --check public/sw.js && node --check netlify/lib/report.mjs",
     "build": "npm run check && npm test"
   },
   "dependencies": {
     "@netlify/blobs": "^11.1.12",
     "@netlify/functions": "^6.0.0",
+    "pdf-lib": "^1.17.1",
     "pdf-parse": "^1.1.4",
     "web-push": "^4.0.0"
   },

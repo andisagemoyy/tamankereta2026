@@ -326,7 +326,7 @@ export function addManualDocument(state, { docType, docNumber, issuedDate, entri
       .filter((h) => h.train_id === c.train.id && dateOnly(h.effective_start) <= c.start && (!h.effective_end || dateOnly(h.effective_end) >= c.start))
       .sort((a, b) => String(b.effective_start).localeCompare(String(a.effective_start)) || b.id - a.id)[0];
     state.rules.push({
-      id: nextId(state, "rule"), document_id: document.id, clause: `baris ${i + 1}`, scope: "ACTIVE_DAO_RULE", daop_owner: "1",
+      id: nextId(state, "rule"), document_id: document.id, clause: null, scope: "ACTIVE_DAO_RULE", daop_owner: "1",
       validity_mode: c.open ? "OPEN_ENDED" : c.end === c.start ? "SINGLE_DATE" : "DATE_RANGE",
       effective_start: c.start, effective_end: c.end, explicit_dates_json: !c.open && c.end === c.start ? [c.start] : [],
       ka_no: c.train.ka_no, train_name: c.train.name, route: c.train.route,

@@ -240,3 +240,29 @@ test("upload JOP/163 → terapkan: R76F & R80F jalan 17–31 Des dengan SF baru"
   assert.equal(d("2026-12-20", "R64F").status, "TIDAK_JALAN", "Purwojaya tidak disebut");
   assert.equal(buildDay(s, "2026-12-20").filter((t) => t.isAdditional).length, 0, "KA tambahan belum dikonfirmasi admin");
 });
+
+test("laporan PDF: hanya KA jalan, SF realisasi, keterangan nomor dokumen", async () => {
+  const { reportRows, buildReportPdf } = await import("../netlify/lib/report.mjs");
+  const { addManualDocument } = await import("../netlify/lib/service.mjs");
+  const s = emptyState();
+  const text = await readFile(new URL("../samples/JOP_163_KA_FAKULTATIF_DES2026.txt", import.meta.url), "utf8");
+  approveDocument(s, addParsedDocument(s, { text }).document.id);
+  addManualDocument(s, { docType: "PO", docNumber: "12", entries: [{ kaNo: "R26", start: "2026-12-20", status: "BATAL" }, { kaNo: "R138", start: "2026-12-20", sfAfter: "9K1SS-1M1-1P" }] });
+  saveSnapshot(s, { date: "2026-12-20", kaNo: "R54", status: "JALAN", realizedFormation: "9K1NI-1M1-1P", source: "Pantauan PPKA" });
+  const trains = buildDay(s, "2026-12-20");
+  const rows = reportRows(trains);
+  assert.equal(rows.length, 24, "26 - 1 batal - 1 fakultatif tidak jalan");
+  const by = Object.fromEntries(rows.map((r) => [r.ka, r]));
+  assert.equal(by.R26, undefined);
+  assert.equal(by.R64F, undefined);
+  assert.equal(by.R76F.sf, "4K1NG-4K3SS-1M1-1P");
+  assert.match(by.R76F.note, /^JOP\/163 2\.a\.2: KA fakultatif dijalankan; SF berubah/);
+  assert.equal(by.R138.note, "PO/12: SF berubah, semula 8K1SS-1M1-1P");
+  assert.equal(by.R54.sf, "9K1NI-1M1-1P", "realisasi dipakai");
+  assert.equal(by.R54.note, "realisasi Pantauan PPKA");
+  assert.equal(by.R130.marked, false);
+  const bytes = await buildReportPdf({ date: "2026-12-20", trains, generatedAt: new Date("2026-12-19T10:00:00Z") });
+  assert.equal(Buffer.from(bytes.slice(0, 5)).toString(), "%PDF-");
+  const { PDFDocument } = await import("pdf-lib");
+  assert.equal((await PDFDocument.load(bytes)).getPageCount(), 1, "26 KA muat satu halaman");
+});
